@@ -44,7 +44,7 @@ Sibling of `maxgfr/ephemeral` (a one-line widget for static sites, P2P presence)
 ## Capabilities and Constraints
 
 - Embedded in pages we do not control: style isolation, never break the host page, fail silently, small initial script with provider SDKs loaded lazily.
-- Keys: never in HTML; visitor keys stored with llm-connect's `secureStorage` (AES-GCM, non-extractable key in IndexedDB).
+- Keys: never in HTML; visitor keys stored with llm-connect's `secureStorage` (PQBox, random key in IndexedDB).
 - Retrieval is keyword-based (BM25); fine for small and medium sites, not semantic. The retriever is pluggable.
 - CORS: only providers that accept browser calls work in BYOK mode (OpenAI, Anthropic, Google, Mistral, OpenRouter, Groq, Together, DeepInfra, xAI, local servers with CORS on).
 - i18n: French and English at launch for the widget and the site, structured so more languages can be added; the widget follows `data-lang`, else the host page's `lang`, else the browser.

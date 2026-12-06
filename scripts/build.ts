@@ -3,15 +3,37 @@
 import { existsSync } from "node:fs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { $ } from "bun";
+import { $, type BunPlugin } from "bun";
 import { DEFAULT_LANG, generate, LANGS } from "./pages";
 
 const part = process.argv[2] ?? "all";
+
+// The widget has its own browser model runtime. llm-connect's optional webslm
+// provider is not offered; a standalone CDN/site cannot contain a bare import.
+const withoutWebslm: BunPlugin = {
+  name: "unsupported-browser-provider",
+  setup(build) {
+    build.onResolve({ filter: /^webslm\/ai-sdk$/ }, () => ({
+      path: "webslm-unavailable",
+      namespace: "optional-peer",
+    }));
+    build.onLoad({ filter: /.*/, namespace: "optional-peer" }, () => ({
+      loader: "js",
+      contents: `const unavailable = () => { throw new Error("webslm models are not available in murmur"); };
+export const webslm = unavailable;
+export const createWebslm = unavailable;
+export const searchModels = unavailable;
+export const CURATED_MODELS = [];
+export const DEFAULT_MODEL = undefined;`,
+    }));
+  },
+};
 
 async function lib() {
   await rm("dist/lib", { recursive: true, force: true });
   await rm("dist/types", { recursive: true, force: true });
   const res = await Bun.build({
+    external: ["webslm", "webslm/*"],
     entrypoints: [
       "src/index.ts",
       "src/rag/index.ts",
@@ -31,6 +53,7 @@ async function lib() {
   });
   if (!res.success) throw new AggregateError(res.logs, "lib build failed");
   const cli = await Bun.build({
+    external: ["webslm", "webslm/*"],
     entrypoints: ["src/cli.ts"],
     outdir: "dist",
     target: "node",
@@ -68,6 +91,7 @@ async function fullySpecifyTypes(dir: string) {
 async function cdn() {
   await rm("dist/cdn", { recursive: true, force: true });
   const res = await Bun.build({
+    plugins: [withoutWebslm],
     entrypoints: ["src/embed.ts"],
     outdir: "dist/cdn",
     target: "browser",
@@ -90,6 +114,7 @@ async function site() {
   await rm("dist/site", { recursive: true, force: true });
   const pages = await generate();
   const res = await Bun.build({
+    plugins: [withoutWebslm],
     entrypoints: pages,
     outdir: "dist/site",
     target: "browser",
