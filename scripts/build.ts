@@ -12,7 +12,7 @@ async function lib() {
   await rm("dist/lib", { recursive: true, force: true });
   await rm("dist/types", { recursive: true, force: true });
   const res = await Bun.build({
-      external: ["webslm", "webslm/*"],
+    external: ["webslm", "webslm/*"],
     entrypoints: [
       "src/index.ts",
       "src/rag/index.ts",
@@ -32,7 +32,7 @@ async function lib() {
   });
   if (!res.success) throw new AggregateError(res.logs, "lib build failed");
   const cli = await Bun.build({
-      external: ["webslm", "webslm/*"],
+    external: ["webslm", "webslm/*"],
     entrypoints: ["src/cli.ts"],
     outdir: "dist",
     target: "node",
@@ -70,7 +70,7 @@ async function fullySpecifyTypes(dir: string) {
 async function cdn() {
   await rm("dist/cdn", { recursive: true, force: true });
   const res = await Bun.build({
-      external: ["webslm", "webslm/*"],
+    external: ["webslm", "webslm/*"],
     entrypoints: ["src/embed.ts"],
     outdir: "dist/cdn",
     target: "browser",
@@ -93,7 +93,7 @@ async function site() {
   await rm("dist/site", { recursive: true, force: true });
   const pages = await generate();
   const res = await Bun.build({
-      external: ["webslm", "webslm/*"],
+    external: ["webslm", "webslm/*"],
     entrypoints: pages,
     outdir: "dist/site",
     target: "browser",
