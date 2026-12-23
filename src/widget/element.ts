@@ -494,7 +494,7 @@ export class MurmurChat extends Base {
       this.log.lastElementChild?.remove();
       this.emit({ state: "idle" });
       // Back in the field: going back from the settings must not cost the question.
-      this.input.value = question;
+      this.input.value ||= question;
       if (error instanceof SetupNeeded) await this.showSetup(question);
       else throw error;
     } finally {
@@ -558,7 +558,7 @@ export class MurmurChat extends Base {
       go.addEventListener("click", () => {
         session.agreeToDownload();
         card.remove();
-        this.input.value = question;
+        this.input.value ||= question;
         void this.submit();
       });
       row.append(go);
