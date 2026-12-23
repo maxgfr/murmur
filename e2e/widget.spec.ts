@@ -169,6 +169,28 @@ test.describe("on a host page, without an index", () => {
   });
 });
 
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test("the wide tables of the guide scroll with the keyboard", async ({ page }) => {
+    // Both languages, without the redirect to the browser's.
+    await page.addInitScript(() => localStorage.setItem("murmur-site-lang", "stay"));
+    for (const path of ["/murmur/guide.html", "/murmur/fr/guide.html"]) {
+      await page.goto(path);
+      const { violations } = await new AxeBuilder({ page })
+        .withRules(["scrollable-region-focusable"])
+        .analyze();
+      expect(violations.flatMap((v) => v.nodes.map((n) => n.target.join(" ")))).toEqual([]);
+    }
+  });
+
+  test("the text to paste in the playground does not make iOS zoom", async ({ page }) => {
+    await page.goto("/murmur/playground.html");
+    const size = await page.locator("#paste").evaluate((el) => getComputedStyle(el).fontSize);
+    expect(Number.parseFloat(size)).toBeGreaterThanOrEqual(16);
+  });
+});
+
 test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
   for (const path of [
     "/murmur/",

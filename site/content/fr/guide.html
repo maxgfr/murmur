@@ -9,7 +9,7 @@
 
         <h2 id="options">Options</h2>
         <p>Chaque option est un attribut <code>data-</code> de la balise script. Toutes sont facultatives.</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th>Attribut</th><th>Effet</th></tr></thead>
           <tbody>
             <tr><td><code>data-index</code></td><td>URL du fichier d'index écrit par <code>murmur index</code>, par exemple <code>/murmur-index.json</code>. Sans lui, le widget lit la page courante.</td></tr>
@@ -34,7 +34,7 @@
         <p>L'index est un fichier JSON de vos pages découpées en passages sous leurs titres. Construisez-le à partir du dossier de sortie de votre site, après votre générateur de site statique :</p>
         <pre tabindex="0"><code>npx murmur-rag index ./dist --out ./dist/murmur-index.json</code></pre>
         <p>Il lit tous les fichiers <code>.html</code>, <code>.md</code> et <code>.txt</code>. Dans le HTML, il garde le contenu de <code>main</code> (ou <code>article</code>, ou <code>body</code>) et ignore la navigation, les en-têtes, pieds de page, formulaires et scripts. Ajoutez <code>data-murmur-ignore</code> à tout élément à laisser de côté.</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th>Option</th><th>Effet</th></tr></thead>
           <tbody>
             <tr><td><code>--out</code></td><td>Où écrire l'index (par défaut <code>murmur-index.json</code>).</td></tr>
@@ -51,7 +51,7 @@
 
                 <h2 id="modeles-et-cles">Modèles d'IA et clés</h2>
         <p>Choisissez comment la bulle répond avec <code>data-mode</code>. Une clé écrite dans une page web est lisible par tout le monde, donc murmur n'en prend jamais : votre clé reste dans votre Worker, et celle d'un visiteur dans son propre navigateur.</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th><code>data-mode</code></th><th>Qui répond</th></tr></thead>
           <tbody>
             <tr><td><code>proxy</code></td><td>Votre Worker, qui garde votre clé. Implicite avec <code>data-endpoint</code>. Ce qu'utilisent la plupart des sites.</td></tr>
@@ -68,7 +68,7 @@
         <h3 id="dans-le-navigateur">Un modèle dans le navigateur du visiteur</h3>
         <p>Avec <code>data-mode="local"</code> (ou par défaut quand il n'y a pas de proxy), le navigateur fait tourner <a href="https://huggingface.co/LiquidAI/LFM3-1.7B">LFM3 1.7B</a> de Liquid AI (octobre 2026), dans ses poids 4 bits pour WebGPU, via Transformers.js. Les questions ne quittent jamais l'appareil.</p>
         <p><code>data-preload</code> indique quand les poids (environ 1,1 Go) se téléchargent :</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th><code>data-preload</code></th><th>Le téléchargement démarre</th></tr></thead>
           <tbody>
             <tr><td><code>consent</code> (par défaut)</td><td>Après l'accord du visiteur, sur une demande qui nomme le modèle et sa taille.</td></tr>
@@ -86,7 +86,7 @@
         <h2 id="paquet-npm">Paquet npm</h2>
         <pre tabindex="0"><code>npm install murmur-rag</code></pre>
         <p>Le paquet est découpé pour ne prendre que ce dont vous avez besoin :</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th>Import</th><th>Contenu</th></tr></thead>
           <tbody>
             <tr><td><code>murmur-rag</code></td><td><code>createMurmur</code>, le moteur sans interface, plus tout <code>/rag</code>.</td></tr>

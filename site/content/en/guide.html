@@ -9,7 +9,7 @@
 
         <h2 id="options">Options</h2>
         <p>Every option is a <code>data-</code> attribute on the script tag. All are optional.</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th>Attribute</th><th>What it does</th></tr></thead>
           <tbody>
             <tr><td><code>data-index</code></td><td>URL of the index file written by <code>murmur index</code>, for example <code>/murmur-index.json</code>. Without it, the widget reads the current page.</td></tr>
@@ -34,7 +34,7 @@
         <p>The index is a JSON file of your pages cut into passages under their headings. Build it from your site's output folder, after your static site generator:</p>
         <pre tabindex="0"><code>npx murmur-rag index ./dist --out ./dist/murmur-index.json</code></pre>
         <p>It reads every <code>.html</code>, <code>.md</code> and <code>.txt</code> file. In HTML it keeps the content of <code>main</code> (or <code>article</code>, or <code>body</code>) and skips navigation, headers, footers, forms and scripts. Add <code>data-murmur-ignore</code> to any element you want left out.</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th>Option</th><th>What it does</th></tr></thead>
           <tbody>
             <tr><td><code>--out</code></td><td>Where to write the index (default <code>murmur-index.json</code>).</td></tr>
@@ -51,7 +51,7 @@
 
                 <h2 id="ai-models-and-keys">AI models and keys</h2>
         <p>Pick how the bubble answers with <code>data-mode</code>. A key written in a web page can be read by anyone, so murmur never takes one: your key stays in your Worker, and a visitor's key stays in their own browser.</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th><code>data-mode</code></th><th>Who answers</th></tr></thead>
           <tbody>
             <tr><td><code>proxy</code></td><td>Your Worker, holding your key. Implied by <code>data-endpoint</code>. What most sites use.</td></tr>
@@ -68,7 +68,7 @@
         <h3 id="in-the-browser">A model in the visitor's browser</h3>
         <p>With <code>data-mode="local"</code> (or by default when there is no proxy), the browser runs <a href="https://huggingface.co/LiquidAI/LFM3-1.7B">LFM3 1.7B</a> by Liquid AI (October 2026), in its 4-bit WebGPU weights, through Transformers.js. Questions never leave the device.</p>
         <p><code>data-preload</code> says when the weights (about 1.1 GB) download:</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th><code>data-preload</code></th><th>Download starts</th></tr></thead>
           <tbody>
             <tr><td><code>consent</code> (default)</td><td>After the visitor agrees on a prompt that names the model and its size.</td></tr>
@@ -86,7 +86,7 @@
         <h2 id="npm-package">npm package</h2>
         <pre tabindex="0"><code>npm install murmur-rag</code></pre>
         <p>The package is split so you can take only what you need:</p>
-        <table>
+        <table tabindex="0">
           <thead><tr><th>Import</th><th>Contents</th></tr></thead>
           <tbody>
             <tr><td><code>murmur-rag</code></td><td><code>createMurmur</code>, the headless engine, plus everything in <code>/rag</code>.</td></tr>

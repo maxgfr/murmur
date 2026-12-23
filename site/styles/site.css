@@ -1136,7 +1136,8 @@ html {
   border-radius: 14px;
   background: #fbf8f1;
   box-shadow: inset 0 0 0 1px var(--ivory-line);
-  font: 15px / 1.5 var(--mono);
+  /* Below 16px, iOS zooms the page into the field and leaves it zoomed. */
+  font: 16px / 1.5 var(--mono);
   resize: vertical;
   color: var(--ink);
 }
