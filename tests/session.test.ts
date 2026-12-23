@@ -164,11 +164,7 @@ describe("ChatSession", () => {
     broken = false;
     await session.ask("plan price?", () => {}, new AbortController().signal);
     await session.ask("and again?", () => {}, new AbortController().signal);
-    expect(sent(mock)).toEqual([
-      "user: plan price?",
-      "assistant: 12 euros.",
-      "user: and again?",
-    ]);
+    expect(sent(mock)).toEqual(["user: plan price?", "assistant: 12 euros.", "user: and again?"]);
   });
 
   test("an answer cut by a reload keeps its words, and says that it is not whole", async () => {
