@@ -148,6 +148,10 @@ describe("retriever edge cases", () => {
 });
 
 describe("splitText edge cases", () => {
+  // Zero is tried in tests/cli.test.ts, in a process that can be stopped.
+  test("refuses a size that is not one", () => {
+    expect(() => splitText("abc", Number.NaN)).toThrow(RangeError);
+  });
   test("empty and whitespace text give no passage", () => {
     expect(splitText("")).toEqual([]);
     expect(splitText("\n\n   \n")).toEqual([]);

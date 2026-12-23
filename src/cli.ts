@@ -63,6 +63,12 @@ async function main(argv: string[]): Promise<number> {
     return command === "index" || values.help ? 0 : 1;
   }
 
+  const maxChunk = values["max-chunk"] === undefined ? undefined : Number(values["max-chunk"]);
+  if (maxChunk !== undefined && !(Number.isInteger(maxChunk) && maxChunk > 0)) {
+    console.error(`--max-chunk takes a whole number above 0, not "${values["max-chunk"]}".`);
+    return 1;
+  }
+
   const pages: PageInput[] = [];
   for (const input of positionals) {
     if (/^https?:\/\//.test(input)) {
@@ -83,7 +89,7 @@ async function main(argv: string[]): Promise<number> {
     exclude: values.exclude ? `${DEFAULT_EXCLUDE},${values.exclude}` : DEFAULT_EXCLUDE,
   };
   if (values.root) options.root = values.root;
-  if (values["max-chunk"]) options.maxChunk = Number(values["max-chunk"]);
+  if (maxChunk !== undefined) options.maxChunk = maxChunk;
   const index = indexPages(pages, options);
   await writeFile(values.out, `${JSON.stringify(index)}\n`);
   const kb = (Buffer.byteLength(JSON.stringify(index)) / 1024).toFixed(1);

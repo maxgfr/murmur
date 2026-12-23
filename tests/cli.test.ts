@@ -1,0 +1,26 @@
+import { afterAll, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const dir = mkdtempSync(join(tmpdir(), "murmur-cli-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+/** Runs the command line, stopped after ten seconds whatever it does. */
+function run(...args: string[]) {
+  return Bun.spawnSync(["bun", join(import.meta.dir, "../src/cli.ts"), ...args], {
+    cwd: dir,
+    timeout: 10_000,
+  });
+}
+
+test("--max-chunk refuses what it cannot cut by, instead of never ending", () => {
+  writeFileSync(join(dir, "page.txt"), "Open from Tuesday to Saturday.");
+  for (const size of ["0", "-5", "ten"]) {
+    const { exitCode, stderr } = run("index", "page.txt", `--max-chunk=${size}`);
+    expect(exitCode).toBe(1);
+    expect(stderr.toString()).toContain("--max-chunk");
+  }
+  expect(existsSync(join(dir, "murmur-index.json"))).toBe(false);
+  expect(run("index", "page.txt", "--max-chunk=12").exitCode).toBe(0);
+}, 45_000);

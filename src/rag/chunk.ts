@@ -12,6 +12,9 @@ export interface Section {
 
 /** Splits text on blank lines into passages of at most `max` characters. */
 export function splitText(text: string, max = MAX_CHUNK): string[] {
+  // Cutting by nothing would never end.
+  if (!(max >= 1)) throw new RangeError(`murmur: a passage of ${max} characters holds nothing.`);
+  const step = Math.floor(max);
   const out: string[] = [];
   let cur = "";
   const flush = () => {
@@ -22,8 +25,8 @@ export function splitText(text: string, max = MAX_CHUNK): string[] {
   for (const para of text.split(/\n\s*\n/)) {
     if (cur.length + para.length > max) flush();
     if (para.length > max) {
-      for (let i = 0; i < para.length; i += max) {
-        cur = para.slice(i, i + max);
+      for (let i = 0; i < para.length; i += step) {
+        cur = para.slice(i, i + step);
         flush();
       }
       continue;
