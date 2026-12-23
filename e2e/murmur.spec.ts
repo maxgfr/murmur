@@ -125,6 +125,21 @@ test("French pages are French, with their own index", async ({ page }) => {
   expect(index.docs[0].url).toBe("/fr/");
 });
 
+test("the sitemap lists every page, and each names its own address and a title of its own", async ({
+  request,
+}) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const pages = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1] ?? "");
+  expect(pages).toHaveLength(6);
+  const titles = new Set<string>();
+  for (const url of pages) {
+    const html = await (await request.get(new URL(url).pathname)).text();
+    expect(html.match(/<link rel="canonical" href="([^"]+)"/)?.[1]).toBe(url);
+    titles.add(html.match(/<title>([^<]+)<\/title>/)?.[1] ?? "");
+  }
+  expect(titles.size).toBe(pages.length);
+});
+
 test("playground indexes pasted text", async ({ page }) => {
   await page.goto("/playground.html");
   await page.getByRole("button", { name: "Use a sample" }).click();

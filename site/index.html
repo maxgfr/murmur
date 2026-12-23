@@ -5,9 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{meta.title}}</title>
     <meta name="description" content="{{meta.description}}" />
+    <link rel="canonical" href="{{url}}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="murmur" />
     <meta property="og:title" content="{{meta.title}}" />
     <meta property="og:description" content="{{meta.description}}" />
-    <meta property="og:type" content="website" />
+    <meta property="og:url" content="{{url}}" />
+    <meta property="og:image" content="{{site}}og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="{{og-locale}}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"murmur","url":"{{site}}","description":"{{meta.description}}","image":"{{site}}og.png","applicationCategory":"DeveloperApplication","operatingSystem":"Any","inLanguage":["en","fr"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":"https://github.com/maxgfr/murmur","author":{"@type":"Person","name":"Maxime Golfier","url":"https://maxgfr.fr/"}}</script>
     <meta name="theme-color" content="#1c1814" />
     <link rel="alternate" hreflang="en" href="{{lang-url:en}}" />
     <link rel="alternate" hreflang="fr" href="{{lang-url:fr}}" />
@@ -17,10 +26,11 @@
     <script>
       try {
         var pick = localStorage.getItem("murmur-site-lang");
-        var want = pick || ((navigator.language || "").toLowerCase().startsWith("fr") ? "fr" : "en");
-        if (want !== "{{lang}}" && !pick && !sessionStorage.getItem("murmur-site-redirected")) {
+        // From English only: a French address is a choice already, and search engines read it with an English browser.
+        var french = (navigator.language || "").toLowerCase().startsWith("fr");
+        if (french && "{{lang}}" === "en" && !pick && !sessionStorage.getItem("murmur-site-redirected")) {
           sessionStorage.setItem("murmur-site-redirected", "1");
-          location.replace(document.querySelector('link[hreflang="' + want + '"]').href);
+          location.replace(document.querySelector('link[hreflang="fr"]').href);
         }
       } catch (e) {}
     </script>

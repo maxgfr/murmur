@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { $, type BunPlugin } from "bun";
-import { DEFAULT_LANG, generate, LANGS } from "./pages";
+import { DEFAULT_LANG, generate, LANGS, sitemap } from "./pages";
 
 const part = process.argv[2] ?? "all";
 
@@ -129,6 +129,7 @@ async function site() {
   if (!res.success) throw new AggregateError(res.logs, "site build failed");
   await cp("dist/cdn", "dist/site/cdn", { recursive: true });
   await cp("site/static", "dist/site", { recursive: true });
+  await Bun.write("dist/site/sitemap.xml", sitemap());
   await Bun.write("dist/site/.nojekyll", "");
   // Dogfood: each language's widget answers from an index of that language's built pages.
   for (const lang of LANGS) {

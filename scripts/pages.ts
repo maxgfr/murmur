@@ -7,9 +7,32 @@ import { dirname, join } from "node:path";
 export const LANGS = ["en", "fr"] as const;
 export const DEFAULT_LANG = "en";
 const PAGES = ["index", "guide", "playground"];
+const SITE = "https://murmur.maxgfr.fr/";
+const OG_LOCALES: Record<(typeof LANGS)[number], string> = { en: "en_US", fr: "fr_FR" };
 const OUT = "site/_gen";
 
 type Dict = Record<string, string>;
+
+/** A page's public address, the one search engines keep. */
+const pageUrl = (page: string, lang: string) =>
+  `${SITE}${lang === DEFAULT_LANG ? "" : `${lang}/`}${page === "index" ? "" : `${page}.html`}`;
+
+/** Every page in every language, each with the addresses of its translations. */
+export function sitemap(): string {
+  const entries = PAGES.flatMap((page) => {
+    const links = [...LANGS.map((l) => [l, l] as const), ["x-default", DEFAULT_LANG] as const]
+      .map(
+        ([code, l]) =>
+          `<xhtml:link rel="alternate" hreflang="${code}" href="${pageUrl(page, l)}"/>`,
+      )
+      .join("");
+    return LANGS.map((l) => `  <url><loc>${pageUrl(page, l)}</loc>${links}</url>\n`);
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${entries.join("")}</urlset>
+`;
+}
 
 async function partial(lang: string, name: string): Promise<string> {
   const file = Bun.file(`site/content/${lang}/${name}.html`);
@@ -19,7 +42,8 @@ async function partial(lang: string, name: string): Promise<string> {
 
 export async function render(
   template: string,
-  lang: string,
+  page: string,
+  lang: (typeof LANGS)[number],
   dict: Dict,
   depth: number,
 ): Promise<string> {
@@ -30,6 +54,9 @@ export async function render(
     lang,
     src: toSite,
     root: toRoot || "./",
+    site: SITE,
+    url: pageUrl(page, lang),
+    "og-locale": OG_LOCALES[lang],
     other: LANGS.filter((l) => l !== lang).join(","),
     "i18n-json": JSON.stringify(dict).replaceAll("<", "\\u003c"),
   };
@@ -54,7 +81,7 @@ export async function generate(): Promise<string[]> {
     const depth = lang === DEFAULT_LANG ? 0 : 1;
     for (const page of PAGES) {
       const template = await Bun.file(`site/${page}.html`).text();
-      const html = await render(template, lang, dict, depth);
+      const html = await render(template, page, lang, dict, depth);
       const out = join(OUT, depth ? lang : "", `${page}.html`);
       await mkdir(dirname(out), { recursive: true });
       await Bun.write(out, html);
