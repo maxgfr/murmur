@@ -64,12 +64,19 @@ function expand(list: string): string | null {
  * source delimiters removed (also half-written ones while streaming), citation variants
  * (`[1, 2]`, `[1-3]`, `[Source 1]`, `[source: 2, 3]`, `【1】`, `([2])`, "Source 1 et Source 4",
  * "sources 1 à 3") written as `[1][2]`, and a trailing "Sources" line or list dropped, since
- * the interface lists the sources itself.
+ * the interface lists the sources itself. Code stays as the model wrote it.
  */
 export function cleanAnswer(text: string): string {
+  const code: string[] = [];
+  const kept = text
+    .replace(/<think>[\s\S]*?(<\/think>|$)/gi, "")
+    .replace(CODE, (part) => `\uE000${code.push(part) - 1}\uE001`);
+  return cleanProse(kept).replace(/\uE000(\d+)\uE001/g, (all, n: string) => code[Number(n)] ?? all);
+}
+
+function cleanProse(text: string): string {
   return (
     text
-      .replace(/<think>[\s\S]*?(<\/think>|$)/gi, "")
       .replace(/[ \t]*<<<\s*(?:END\s+)?SOURCE\b[^>\n]*>{0,3}\.?/gi, "")
       .replace(/<{1,3}(?:\s*E(?:N(?:D)?)?)?\s*(?:S(?:O(?:U(?:R(?:C(?:E)?)?)?)?)?)?$/i, (m) =>
         m.startsWith("<<") || /[A-Z]/i.test(m) ? "" : m,
@@ -111,7 +118,7 @@ export function cleanAnswer(text: string): string {
 const CODE = /(```[\s\S]*?(?:```|$)|`[^`\n]*`)/g;
 
 /** Runs `edit` on the text outside code. */
-function outsideCode(text: string, edit: (prose: string) => string): string {
+export function outsideCode(text: string, edit: (prose: string) => string): string {
   return text
     .split(CODE)
     .map((part, i) => (i % 2 ? part : edit(part)))

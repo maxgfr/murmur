@@ -1,5 +1,5 @@
 import type { LlmSettingsState, LlmSettingsStore } from "../llm/index";
-import { cleanAnswer, dropUnknownCitations, passageHref } from "../rag/ground";
+import { cleanAnswer, dropUnknownCitations, outsideCode, passageHref } from "../rag/ground";
 import { type Messages, messagesFor, pickLanguage } from "./i18n";
 import { icon } from "./icons";
 import { renderMarkdown } from "./markdown";
@@ -374,17 +374,18 @@ export class MurmurChat extends Base {
       return p ? passageHref(p) : "";
     };
     // Two passages of one section are one source: "[2][3]" from the same heading cites it once.
-    const content = dropUnknownCitations(cleanAnswer(turn.content), passages.length).replace(
-      /(?:\[\d{1,2}\]){2,}/g,
-      (run) => {
-        const seen = new Set<string>();
-        return run.replace(/\[(\d{1,2})\]/g, (cite, n: string) => {
-          const k = key(Number(n));
-          if (seen.has(k)) return "";
-          seen.add(k);
-          return cite;
-        });
-      },
+    const once = (run: string) => {
+      const seen = new Set<string>();
+      return run.replace(/\[(\d{1,2})\]/g, (cite, n: string) => {
+        const k = key(Number(n));
+        if (seen.has(k)) return "";
+        seen.add(k);
+        return cite;
+      });
+    };
+    const content = outsideCode(
+      dropUnknownCitations(cleanAnswer(turn.content), passages.length),
+      (prose) => prose.replace(/(?:\[\d{1,2}\]){2,}/g, once),
     );
     // Sources are numbered 1, 2, 3 in the order the answer first cites them as it is drawn,
     // whatever their place among the passages the model was given; passages of the same

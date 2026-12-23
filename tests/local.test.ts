@@ -32,6 +32,18 @@ describe("cleanAnswer", () => {
     expect(cleanAnswer("It is open source 2 times over.")).toBe("It is open source 2 times over.");
     expect(cleanAnswer("The sources say 1 thing.")).toBe("The sources say 1 thing.");
   });
+  test("leaves code as the model wrote it", () => {
+    for (const code of [
+      "Use `const pair = [1, 2];` [1].",
+      "```js\nconst pair = [1, 2]; // source 1\n\n\n\nrun(【1】);\n```\nThen [2].",
+      "Call `pick([1-3])` and `see(source 2)`.",
+      "Still writing:\n```\nSources:\n1. a",
+    ]) {
+      expect(cleanAnswer(code)).toBe(code);
+    }
+    expect(cleanAnswer("Use `a[1, 2]` as in [1, 2].")).toBe("Use `a[1, 2]` as in [1][2].");
+    expect(cleanAnswer("Open [1].\n\nSources:\n- [1] The `init` guide")).toBe("Open [1].");
+  });
   test("drops a trailing sources line the interface already shows", () => {
     expect(cleanAnswer("Open at 7 [1].\n\nSources: [1], [2]")).toBe("Open at 7 [1].");
     expect(cleanAnswer("Open at 7 [1].\n\n**Sources :** 1, 2.")).toBe("Open at 7 [1].");
