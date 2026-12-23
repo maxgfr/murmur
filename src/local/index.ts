@@ -195,6 +195,9 @@ export function localModel(options: LocalModelOptions = {}): LanguageModelV4 {
     const { TextStreamer, InterruptableStoppingCriteria, StoppingCriteriaList } = await import(
       "@huggingface/transformers"
     );
+    // Stopped while the model was loading: the signal has already fired, so nothing would ever
+    // interrupt the answer. The load itself goes on, for the next question.
+    if (call.abortSignal?.aborted) return { tokens: 0, interrupted: true };
     const stop = new InterruptableStoppingCriteria();
     const criteria = new StoppingCriteriaList();
     criteria.push(stop);

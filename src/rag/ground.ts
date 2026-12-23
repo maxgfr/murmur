@@ -154,9 +154,19 @@ export function citedSources(answer: string, count: number): number[] {
   return out;
 }
 
-/** Link to a passage: its page, at its heading. */
+/** A page's address, or "#" for anything a browser would run or hand to another program. */
+function pageUrl(url: string): string {
+  try {
+    return /^https?:$/.test(new URL(url, "https://site.invalid/").protocol) ? url : "#";
+  } catch {
+    return "#";
+  }
+}
+
+/** Link to a passage: its page, at its heading. The index may come from another site. */
 export function passageHref(p: Pick<Passage, "url" | "anchor">): string {
-  if (!p.anchor) return p.url;
-  const base = p.url.split("#")[0] ?? p.url;
+  const url = pageUrl(p.url);
+  if (!p.anchor || url === "#") return url;
+  const base = url.split("#")[0] ?? url;
   return `${base}#${encodeURIComponent(p.anchor)}`;
 }

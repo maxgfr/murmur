@@ -94,6 +94,13 @@ describe("grounding", () => {
     expect(passageHref({ url: "/a/#old", anchor: "été" })).toBe("/a/#%C3%A9t%C3%A9");
     expect(passageHref({ url: "/a/", anchor: "" })).toBe("/a/");
   });
+  test("passageHref leads to a page, never to something the browser runs", () => {
+    for (const url of ["javascript:alert(1)", " JaVa\tScript:alert(1)", "data:text/html,x"]) {
+      expect(passageHref({ url, anchor: "" })).toBe("#");
+      expect(passageHref({ url, anchor: "a" })).toBe("#");
+    }
+    expect(passageHref({ url: "https://site.test/a", anchor: "" })).toBe("https://site.test/a");
+  });
   test("isMurmurIndex", () => {
     expect(isMurmurIndex(index)).toBe(true);
     expect(isMurmurIndex({ docs: [] })).toBe(false);
