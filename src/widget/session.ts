@@ -114,7 +114,7 @@ export class ChatSession {
   constructor(readonly options: WidgetOptions) {
     this.key = options.storageKey ?? "murmur";
     this.about = sourceOf(options);
-    this.historyKey = `${this.key}-chat:${location.pathname.split("/")[1] ?? ""}`;
+    this.historyKey = `${this.key}-chat:${projectOf(location)}`;
     // An index given as an object is a set of documents of its own (pasted notes, one product):
     // its questions are not those asked about the site, or about the documents before.
     if (this.about.startsWith("data:")) this.historyKey += `:${this.about.slice(5)}`;
@@ -541,6 +541,16 @@ export class ChatSession {
       return `unknown|${error instanceof Error ? error.message : String(error)}`;
     }
   }
+}
+
+/**
+ * What tells apart two sites of one origin: on GitHub or GitLab Pages, the project, first in the
+ * path. Anywhere else the origin is one site, and a click on a source, whatever its folder, stays
+ * in the conversation.
+ */
+function projectOf({ hostname, pathname }: Location): string {
+  if (!/\.(?:github|gitlab)\.io$/.test(hostname)) return "";
+  return /^\/([^/]+)\//.exec(pathname)?.[1] ?? "";
 }
 
 /**

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import { buildIndex } from "../src/rag/chunk";
 import { ChatSession, type ChatTurn, SetupNeeded } from "../src/widget/session";
-import { installBrowserGlobals } from "./stubs";
+import { installBrowserGlobals, visit } from "./stubs";
 
 const index = buildIndex([
   {
@@ -303,6 +303,24 @@ describe("ChatSession", () => {
       expect(asked()).toEqual(["on home?", "on the guide?"]);
       await ask(home, "home again?");
       expect(asked()).toEqual(["on home?", "on the guide?", "home again?"]);
+    });
+
+    test("the conversation follows a click on a source to any page of the site", async () => {
+      visit("/");
+      await ask(page(), "on home?");
+      for (const path of ["/guide.html", "/docs/install/"]) {
+        visit(path);
+        expect(asked()).toEqual(["on home?"]);
+      }
+    });
+
+    test("two projects of one GitHub Pages address each keep their own", async () => {
+      visit("/one/", "someone.github.io");
+      await ask(page(), "on one?");
+      visit("/one/guide.html", "someone.github.io");
+      expect(asked()).toEqual(["on one?"]);
+      visit("/two/", "someone.github.io");
+      expect(asked()).toEqual([]);
     });
 
     test("what one page cleared does not come back from the other", async () => {

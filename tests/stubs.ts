@@ -13,9 +13,15 @@ export function memoryStorage(): Storage {
   };
 }
 
+/** Goes to another page of the same tab. */
+export function visit(pathname: string, hostname = "site.test") {
+  const g = globalThis as unknown as Record<string, unknown>;
+  g.location = { hostname, pathname, href: `https://${hostname}${pathname}`, search: "" };
+}
+
 export function installBrowserGlobals(pathname = "/docs/page") {
   const g = globalThis as unknown as Record<string, unknown>;
   g.sessionStorage = memoryStorage();
   g.localStorage = memoryStorage();
-  g.location = { pathname, href: `https://site.test${pathname}`, search: "" };
+  visit(pathname);
 }
