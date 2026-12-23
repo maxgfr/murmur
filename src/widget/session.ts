@@ -58,6 +58,8 @@ export interface ChatTurn extends Turn {
   passages?: Pick<Passage, "url" | "anchor" | "title" | "heading">[];
   cited?: number[];
   error?: string;
+  /** Set until the answer is complete: what a stop, or leaving the page, cut short. */
+  interrupted?: boolean;
 }
 
 export type WidgetMode = "auto" | "proxy" | "local" | "key";
@@ -92,8 +94,7 @@ export class ChatSession {
     this.key = options.storageKey ?? "murmur";
     this.historyKey = `${options.storageKey ?? "murmur"}-chat:${location.pathname.split("/")[1] ?? ""}`;
     try {
-      const saved = sessionStorage.getItem(this.historyKey);
-      if (saved) this.turns = JSON.parse(saved) as ChatTurn[];
+      this.turns = savedTurns(sessionStorage.getItem(this.historyKey));
     } catch {
       this.turns = [];
     }
@@ -232,9 +233,31 @@ export class ChatSession {
     }
   }
 
-  clear(): void {
+  /** Starts over; returns what was there, for `restore`. */
+  clear(): ChatTurn[] {
+    const before = this.turns;
     this.turns = [];
     this.persist();
+    return before;
+  }
+
+  restore(turns: ChatTurn[]): void {
+    this.turns = turns;
+    this.persist();
+  }
+
+  /**
+   * The questions that got an answer, with it. An answer that failed, or was stopped before its
+   * first word, goes with its question: providers refuse an empty message, and a question
+   * without its answer would be answered again.
+   */
+  private history(): Turn[] {
+    return this.turns.flatMap((answer, i) => {
+      const question = this.turns[i - 1];
+      if (answer.role !== "assistant" || question?.role !== "user") return [];
+      if (answer.error || !answer.content.trim()) return [];
+      return [question, answer].map(({ role, content }) => ({ role, content }));
+    });
   }
 
   /** The visitor's settings form, created on first use. */
@@ -333,11 +356,9 @@ export class ChatSession {
     onText: (text: string, turn: ChatTurn) => void,
     signal: AbortSignal,
   ): Promise<ChatTurn> {
-    const history = this.turns
-      .filter((t) => !t.error)
-      .map(({ role, content }) => ({ role, content }));
+    const history = this.history();
     this.turns.push({ role: "user", content: question });
-    const turn: ChatTurn = { role: "assistant", content: "" };
+    const turn: ChatTurn = { role: "assistant", content: "", interrupted: true };
     this.turns.push(turn);
     // Saved now too: a reload or a click on a source mid-answer keeps the question.
     this.persist();
@@ -364,6 +385,7 @@ export class ChatSession {
       if (this.mode === "local") this.setLocal({ status: "ready" });
       turn.content = done.text;
       turn.cited = done.cited;
+      if (!signal.aborted) delete turn.interrupted;
     } catch (error) {
       if (signal.aborted) {
         turn.cited = [];
@@ -372,6 +394,7 @@ export class ChatSession {
         throw error;
       } else {
         turn.error = await this.describe(error);
+        delete turn.interrupted;
       }
     } finally {
       this.persist();
@@ -394,6 +417,19 @@ export class ChatSession {
       return `unknown|${error instanceof Error ? error.message : String(error)}`;
     }
   }
+}
+
+/** A conversation as this tab saved it; whatever does not look like one is left out. */
+function savedTurns(saved: string | null): ChatTurn[] {
+  const turns: unknown = JSON.parse(saved ?? "[]");
+  if (!Array.isArray(turns)) return [];
+  return turns.filter((turn: ChatTurn | null) => {
+    if (turn?.role !== "user" && turn?.role !== "assistant") return false;
+    if (typeof turn.content !== "string") return false;
+    const { passages } = turn;
+    if (passages === undefined) return true;
+    return Array.isArray(passages) && passages.every((p) => typeof p?.url === "string");
+  });
 }
 
 function readLocal(key: string): string | null {

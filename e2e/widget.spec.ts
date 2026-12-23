@@ -62,6 +62,44 @@ test.describe("on a host page, without an index", () => {
     expect(text).not.toContain("never sits in the page");
   });
 
+  test("a reload in the middle of an answer keeps its words and offers to ask again", async ({
+    page,
+  }) => {
+    await page.goto("/page.html?model=slow");
+    await ask(page, "Horaires ?");
+    await expect(page.locator("murmur-chat").getByRole("log")).toContainText("From this");
+    await page.reload();
+    const log = page.locator("murmur-chat").getByRole("log");
+    await expect(log).toContainText("From this");
+    await expect(log).toContainText("Cette réponse a été interrompue.");
+    await log.getByRole("button", { name: "Réessayer" }).click();
+    await expect(log.locator(".msg.user")).toHaveCount(1);
+    await expect(log).toContainText("one script tag");
+  });
+
+  test("two quick presses of Enter are one question", async ({ page }) => {
+    await page.goto("/page.html");
+    const widget = page.locator("murmur-chat");
+    await widget.locator(".launcher").click();
+    await widget.getByRole("textbox").fill("Horaires ?");
+    await widget.getByRole("textbox").evaluate((input) => {
+      for (let i = 0; i < 2; i++)
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    await expect(widget.getByRole("log")).toContainText("one script tag");
+    await expect(widget.locator(".msg.user")).toHaveCount(1);
+  });
+
+  test("a new conversation can be undone", async ({ page }) => {
+    await page.goto("/page.html");
+    const widget = await ask(page, "Horaires ?");
+    await expect(widget.getByRole("log")).toContainText("one script tag");
+    await widget.getByRole("button", { name: "Nouvelle conversation" }).click();
+    await expect(widget.locator(".msg.user")).toHaveCount(0);
+    await widget.getByRole("button", { name: "Annuler" }).click();
+    await expect(widget.locator(".msg.user")).toHaveText("Horaires ?");
+  });
+
   test("sources are numbered in the order the answer cites them", async ({ page }) => {
     await page.goto("/page.html?model=late");
     const widget = await ask(page, "Horaires et commandes ?");

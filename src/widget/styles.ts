@@ -146,6 +146,7 @@ header .icon-btn:focus-visible { outline-color: var(--accent-ink); }
 .sources .where { min-width: 0; font-size: 14px; line-height: 1.35; }
 .sources .where span { color: var(--muted); }
 
+.cleared { color: var(--muted); font-size: 14px; }
 .status { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
 .error { color: var(--danger); }
 .error p { margin: 0 0 8px; }
@@ -217,6 +218,19 @@ progress::-moz-progress-bar { background: var(--lamp); }
 .link-btn { padding: 0; border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 0.2em; justify-self: start; }
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (pointer: coarse) {
+  /* Below 16px, iOS zooms the page into a field and leaves it zoomed. */
+  textarea, .field input:not([type="checkbox"]), .field select { font-size: 16px; }
+  .icon-btn, .send { width: 44px; height: 44px; }
+  .field input:not([type="checkbox"]), .field select, .primary, .text-btn { min-height: 44px; }
+  .link-btn, .check { min-height: 32px; }
+}
+/* Clear of the notch and of the home bar, where the page draws under them. */
+@media (max-width: 480px) {
+  :host(:not([inline])) header { padding-top: calc(14px + env(safe-area-inset-top)); }
+  :host(:not([inline])) footer { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, .panel { animation: none !important; transition: none !important; }

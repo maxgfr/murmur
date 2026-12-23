@@ -62,6 +62,10 @@ export class MurmurChat extends Base {
   private sendBtn!: HTMLButtonElement;
   private settingsBtn!: HTMLButtonElement;
   private controller: AbortController | null = null;
+  /** A question is on its way, before there is an answer to stop. */
+  private preparing = false;
+  /** A reload in the middle of an answer keeps what was already written. */
+  private readonly onLeave = () => this.session?.persist();
   private built = false;
   private unsubscribe: (() => void) | null = null;
   private unsubscribeLocal: (() => void) | null = null;
@@ -84,10 +88,12 @@ export class MurmurChat extends Base {
   }
 
   connectedCallback(): void {
+    globalThis.addEventListener("pagehide", this.onLeave);
     this.build();
   }
 
   disconnectedCallback(): void {
+    globalThis.removeEventListener("pagehide", this.onLeave);
     this.controller?.abort();
     this.unsubscribe?.();
     this.unsubscribeLocal?.();
@@ -164,8 +170,9 @@ export class MurmurChat extends Base {
     const newBtn = iconButton(doc, "reset", this.t.newChat);
     newBtn.addEventListener("click", () => {
       this.controller?.abort();
-      this.session?.clear();
+      const before = this.session?.clear() ?? [];
       this.renderChat();
+      if (before.length) this.offerUndo(before);
       this.input.focus();
     });
     this.settingsBtn = iconButton(doc, "settings", this.t.settings);
@@ -294,6 +301,39 @@ export class MurmurChat extends Base {
     this.log.scrollTop = this.log.scrollHeight;
   }
 
+  /** "New conversation" is one press away from the settings: the old one can come back. */
+  private offerUndo(before: ChatTurn[]): void {
+    const doc = this.ownerDocument;
+    const row = el(doc, "div", { class: "row cleared" });
+    const undo = el(doc, "button", { class: "text-btn", type: "button" });
+    undo.textContent = this.t.undo;
+    undo.addEventListener("click", () => {
+      this.session?.restore(before);
+      this.renderChat();
+      this.input.focus();
+    });
+    row.append(text(doc, "span", this.t.cleared), undo);
+    this.log.append(row);
+  }
+
+  /** Asks the question of this answer again, which need not be the last one asked. */
+  private retryButton(turn: ChatTurn): HTMLElement {
+    const retry = el(this.ownerDocument, "button", { class: "text-btn", type: "button" });
+    retry.textContent = this.t.retry;
+    retry.addEventListener("click", () => {
+      if (this.controller || this.preparing || !this.session) return;
+      const turns = this.session.turns;
+      const at = turns.indexOf(turn);
+      if (at < 1) return;
+      const question = turns[at - 1]?.content ?? "";
+      turns.splice(at - 1, 2);
+      this.session.persist();
+      this.renderChat();
+      if (question) void this.ask(question);
+    });
+    return retry;
+  }
+
   private turnNode(turn: ChatTurn): HTMLElement {
     const doc = this.ownerDocument;
     if (turn.role === "user") {
@@ -315,21 +355,7 @@ export class MurmurChat extends Base {
       const box = el(doc, "div", { class: "error", role: "alert" });
       box.append(text(doc, "p", key ? this.t[key] : `${this.t.errorOther} ${rest.join("|")}`));
       const row = el(doc, "div", { class: "row" });
-      const retry = el(doc, "button", { class: "text-btn", type: "button" });
-      retry.textContent = this.t.retry;
-      retry.addEventListener("click", () => {
-        if (this.controller || !this.session) return;
-        // This answer's own question, which need not be the last one asked.
-        const turns = this.session.turns;
-        const at = turns.indexOf(turn);
-        if (at < 1) return;
-        const question = turns[at - 1]?.content ?? "";
-        turns.splice(at - 1, 2);
-        this.session.persist();
-        this.renderChat();
-        if (question) void this.ask(question);
-      });
-      row.append(retry);
+      row.append(this.retryButton(turn));
       if (code === "auth" || code === "auth-or-network") {
         if (!this.settingsBtn.hidden) {
           const fix = el(doc, "button", { class: "text-btn", type: "button" });
@@ -380,7 +406,11 @@ export class MurmurChat extends Base {
       return a;
     });
     const parts: Node[] = [body];
-    if (finished && !turn.content.trim() && !passages.length) {
+    if (finished && turn.interrupted) {
+      const row = el(doc, "div", { class: "row status" });
+      row.append(text(doc, "span", this.t.interrupted), this.retryButton(turn));
+      parts.push(row);
+    } else if (finished && !turn.content.trim() && !passages.length) {
       const status = el(doc, "p", { class: "status" });
       status.append(
         el(doc, "span", { class: "lamp off", "aria-hidden": "true" }),
@@ -410,20 +440,16 @@ export class MurmurChat extends Base {
 
   private async submit(): Promise<void> {
     const question = this.input.value.trim();
-    if (!question || this.controller || !this.session) return;
-    await this.session.settleChoice();
-    if (
-      this.session.needsDownloadConsent ||
-      (this.session.mode === "local" && !(await this.session.canRunLocally()))
-    ) {
-      await this.showConsent(question);
-      return;
-    }
-    if (await this.session.needsSetup()) {
-      await this.showSetup(question);
-      return;
+    if (!question || this.controller || this.preparing || !this.session) return;
+    // Taken before the first wait: two quick presses of Enter are one question.
+    this.preparing = true;
+    try {
+      if (!(await this.canAnswer(this.session, question))) return;
+    } finally {
+      this.preparing = false;
     }
     const doc = this.ownerDocument;
+    this.log.querySelector(".cleared")?.remove();
     this.input.value = "";
     this.autosize();
     this.log.append(this.turnNode({ role: "user", content: question }));
@@ -467,6 +493,8 @@ export class MurmurChat extends Base {
       node.remove();
       this.log.lastElementChild?.remove();
       this.emit({ state: "idle" });
+      // Back in the field: going back from the settings must not cost the question.
+      this.input.value = question;
       if (error instanceof SetupNeeded) await this.showSetup(question);
       else throw error;
     } finally {
@@ -477,9 +505,25 @@ export class MurmurChat extends Base {
     }
   }
 
+  /** Whether there is a model to ask; if not, asks the visitor for what is missing. */
+  private async canAnswer(session: ChatSession, question: string): Promise<boolean> {
+    await session.settleChoice();
+    if (
+      session.needsDownloadConsent ||
+      (session.mode === "local" && !(await session.canRunLocally()))
+    ) {
+      await this.showConsent(question);
+      return false;
+    }
+    if (!(await session.needsSetup())) return true;
+    await this.showSetup(question);
+    return false;
+  }
+
   /** Asks the visitor before downloading the in-browser model, or says why it cannot run. */
   private async showConsent(question: string): Promise<void> {
     if (!this.session) return;
+    this.log.querySelector(".consent")?.remove();
     const doc = this.ownerDocument;
     const t = this.t;
     const session = this.session;

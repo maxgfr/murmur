@@ -13,6 +13,11 @@ export interface Messages {
   notFound: string;
   thinking: string;
   newChat: string;
+  /** After "New conversation", next to the button that brings the old one back. */
+  cleared: string;
+  undo: string;
+  /** Under an answer that was stopped, or that a reload cut. */
+  interrupted: string;
   poweredBy: string;
   errorAuth: string;
   errorNetwork: string;
@@ -73,6 +78,9 @@ const en: Messages = {
   notFound: "Nothing on this site matched. Try other words?",
   thinking: "Looking through the site…",
   newChat: "New conversation",
+  cleared: "Conversation cleared.",
+  undo: "Undo",
+  interrupted: "This answer was cut short.",
   poweredBy: "Answers from this site's pages, by murmur",
   errorAuth: "The key was refused. Check it in the AI settings.",
   errorNetwork: "No answer from the AI provider: key refused or network down.",
@@ -138,6 +146,9 @@ const fr: Messages = {
   notFound: "Rien sur ce site ne correspond. Essayez d'autres mots ?",
   thinking: "Je cherche dans le site…",
   newChat: "Nouvelle conversation",
+  cleared: "Conversation effacée.",
+  undo: "Annuler",
+  interrupted: "Cette réponse a été interrompue.",
   poweredBy: "Réponses tirées des pages de ce site, par murmur",
   errorAuth: "La clé a été refusée. Vérifiez-la dans les réglages IA.",
   errorNetwork: "Pas de réponse du fournisseur d'IA : clé refusée ou réseau coupé.",

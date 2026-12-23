@@ -126,4 +126,92 @@ describe("ChatSession", () => {
       apiKey: "",
     });
   });
+
+  /** What the model was sent, as `role: text`, without the instructions. */
+  const sent = (mock: MockLanguageModelV4) =>
+    (mock.doStreamCalls.at(-1)?.prompt ?? [])
+      .filter((m) => m.role !== "system")
+      .map((m) => {
+        const text = Array.isArray(m.content)
+          ? m.content.map((part) => ("text" in part ? part.text : "")).join("")
+          : m.content;
+        return `${m.role}: ${text}`;
+      });
+
+  test("an answer stopped before its first word is not sent with the next question", async () => {
+    const mock = model("12 euros [1].");
+    const session = new ChatSession({ index, model: mock });
+    const stopped = new AbortController();
+    stopped.abort();
+    const turn = await session.ask("first?", () => {}, stopped.signal);
+    expect(turn.interrupted).toBe(true);
+
+    // Providers refuse a message without content: every later question would fail.
+    await session.ask("plan price?", () => {}, new AbortController().signal);
+    expect(sent(mock)).toEqual(["user: plan price?"]);
+  });
+
+  test("an answer that failed takes its question out of the conversation", async () => {
+    let broken = true;
+    const mock = new MockLanguageModelV4({
+      doStream: async (options) => {
+        if (broken) throw new Error("down");
+        return model("12 euros [1].").doStream(options);
+      },
+    });
+    const session = new ChatSession({ index, model: mock });
+    await session.ask("first?", () => {}, new AbortController().signal);
+    broken = false;
+    await session.ask("plan price?", () => {}, new AbortController().signal);
+    await session.ask("and again?", () => {}, new AbortController().signal);
+    expect(sent(mock)).toEqual([
+      "user: plan price?",
+      "assistant: 12 euros.",
+      "user: and again?",
+    ]);
+  });
+
+  test("an answer cut by a reload keeps its words, and says that it is not whole", async () => {
+    const session = new ChatSession({ index, model: model("12 euros [1].") });
+    let afterReload: ChatSession | null = null;
+    const turn = await session.ask(
+      "plan price?",
+      () => {
+        // What the widget does when the page goes away.
+        session.persist();
+        afterReload ??= new ChatSession({ index, model: model("") });
+      },
+      new AbortController().signal,
+    );
+    expect(turn.interrupted).toBeUndefined();
+    expect((afterReload as ChatSession | null)?.turns.at(-1)).toMatchObject({
+      content: "12 euros [1].",
+      interrupted: true,
+    });
+  });
+
+  test("starts empty from a saved conversation it cannot read", () => {
+    const { historyKey } = new ChatSession({}) as unknown as { historyKey: string };
+    for (const saved of ["{", "null", '{"turns":[]}', "[null, 3]", '[{"role":"user"}]']) {
+      sessionStorage.setItem(historyKey, saved);
+      expect(new ChatSession({}).turns).toEqual([]);
+    }
+    sessionStorage.setItem(
+      historyKey,
+      JSON.stringify([
+        { role: "user", content: "kept" },
+        { role: "assistant", content: "left out", passages: "none" },
+      ]),
+    );
+    expect(new ChatSession({}).turns).toEqual([{ role: "user", content: "kept" }]);
+  });
+
+  test("a cleared conversation can be brought back", async () => {
+    const session = new ChatSession({ index, model: model("12 euros [1].") });
+    await session.ask("plan price?", () => {}, new AbortController().signal);
+    const before = session.clear();
+    expect(session.turns).toEqual([]);
+    session.restore(before);
+    expect(new ChatSession({ index }).turns).toHaveLength(2);
+  });
 });
