@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import { buildIndex } from "../src/rag/chunk";
-import { ChatSession, SetupNeeded } from "../src/widget/session";
+import { ChatSession, type ChatTurn, SetupNeeded } from "../src/widget/session";
 import { installBrowserGlobals } from "./stubs";
 
 const index = buildIndex([
@@ -191,6 +191,42 @@ describe("ChatSession", () => {
     const turn = await session.ask("plan price?", () => {}, new AbortController().signal);
     expect(turn).toMatchObject({ content: "12 euros a", interrupted: true });
     expect(new ChatSession({ index }).turns.at(-1)?.interrupted).toBe(true);
+  });
+
+  test("asking again keeps the old answer until there is a new one", async () => {
+    const ask = async (session: ChatSession, again?: ChatTurn) =>
+      session.ask("plan price?", () => {}, new AbortController().signal, again);
+    const cut = new ChatSession({ index, model: model("12 eur", "length") });
+    const old = await ask(cut);
+    await cut.ask("later?", () => {}, new AbortController().signal);
+
+    let answer: ReturnType<typeof model> | null = null;
+    const mock = new MockLanguageModelV4({
+      doStream: async (options) => {
+        if (!answer) throw new Error("down");
+        return answer.doStream(options);
+      },
+    });
+    const session = new ChatSession({ index, model: mock });
+    const kept = session.turns[1];
+    expect((await ask(session, kept)).error).toBeTruthy();
+    expect(session.turns.map((t) => t.content)).toEqual([
+      "plan price?",
+      old.content,
+      "later?",
+      "12 eur",
+    ]);
+
+    // In its place, and asked without what was said after it.
+    answer = model("12 euros [1].");
+    await ask(session, kept);
+    expect(sent(mock)).toEqual(["user: plan price?"]);
+    expect(new ChatSession({ index }).turns.map((t) => t.content)).toEqual([
+      "plan price?",
+      "12 euros [1].",
+      "later?",
+      "12 eur",
+    ]);
   });
 
   test("what another model answered is only sent once the visitor agrees", async () => {

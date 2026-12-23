@@ -72,6 +72,8 @@ export class MurmurChat extends Base {
     if (this.controller) this.stale = true;
     else this.renderChat();
   };
+  /** Where each answer on screen is drawn. */
+  private readonly answers = new WeakMap<ChatTurn, HTMLElement>();
   /** The conversation changed while an answer was being drawn. */
   private stale = false;
   private built = false;
@@ -129,11 +131,18 @@ export class MurmurChat extends Base {
     this.launcher.focus();
   }
 
-  /** Asks a question as if the visitor typed it. */
+  /** Asks a question as if the visitor typed it; what they are typing meanwhile stays. */
   async ask(question: string): Promise<void> {
     if (!this.isOpen) await this.open();
-    this.input.value = question;
-    await this.submit();
+    // One question at a time: this one waits in the field, if it is free.
+    if (this.controller || this.preparing) this.offer(question);
+    else await this.run(question.trim());
+  }
+
+  /** Puts a question in the field, unless the visitor is writing another one there. */
+  private offer(question: string): void {
+    this.input.value ||= question;
+    this.autosize();
   }
 
   private get openKey(): string {
@@ -356,15 +365,9 @@ export class MurmurChat extends Base {
     const retry = el(this.ownerDocument, "button", { class: "text-btn", type: "button" });
     retry.textContent = this.t.retry;
     retry.addEventListener("click", () => {
-      if (this.controller || this.preparing || !this.session) return;
-      const turns = this.session.turns;
-      const at = turns.indexOf(turn);
-      if (at < 1) return;
-      const question = turns[at - 1]?.content ?? "";
-      turns.splice(at - 1, 2);
-      this.session.persist();
-      this.renderChat();
-      if (question) void this.ask(question);
+      const turns = this.session?.turns ?? [];
+      const question = turns[turns.indexOf(turn) - 1]?.content;
+      if (question) void this.run(question, turn);
     });
     return retry;
   }
@@ -381,26 +384,31 @@ export class MurmurChat extends Base {
     return node;
   }
 
+  /** Why an answer failed, and what to do about it; `retry` is the answer to ask again. */
+  private errorBox(error: string, retry?: ChatTurn): HTMLElement {
+    const doc = this.ownerDocument;
+    const [code = "unknown", ...rest] = error.split("|");
+    const key = ERROR_KEYS[code];
+    const box = el(doc, "div", { class: "error", role: "alert" });
+    box.append(text(doc, "p", key ? this.t[key] : `${this.t.errorOther} ${rest.join("|")}`));
+    const row = el(doc, "div", { class: "row" });
+    if (retry) row.append(this.retryButton(retry));
+    if ((code === "auth" || code === "auth-or-network") && !this.settingsBtn.hidden) {
+      const fix = el(doc, "button", { class: "text-btn", type: "button" });
+      fix.textContent = this.t.settings;
+      fix.addEventListener("click", () => void this.showSetup());
+      row.append(fix);
+    }
+    if (row.childElementCount) box.append(row);
+    return box;
+  }
+
   /** Draws an answer: its text with citation rings, then the sources it cites. */
   private fillAnswer(node: HTMLElement, turn: ChatTurn, finished: boolean): void {
     const doc = this.ownerDocument;
-    if (turn.error) {
-      const [code = "unknown", ...rest] = turn.error.split("|");
-      const key = ERROR_KEYS[code];
-      const box = el(doc, "div", { class: "error", role: "alert" });
-      box.append(text(doc, "p", key ? this.t[key] : `${this.t.errorOther} ${rest.join("|")}`));
-      const row = el(doc, "div", { class: "row" });
-      row.append(this.retryButton(turn));
-      if (code === "auth" || code === "auth-or-network") {
-        if (!this.settingsBtn.hidden) {
-          const fix = el(doc, "button", { class: "text-btn", type: "button" });
-          fix.textContent = this.t.settings;
-          fix.addEventListener("click", () => void this.showSetup());
-          row.append(fix);
-        }
-      }
-      box.append(row);
-      node.replaceChildren(box);
+    this.answers.set(turn, node);
+    if (turn.error && !turn.content.trim()) {
+      node.replaceChildren(this.errorBox(turn.error, turn));
       return;
     }
     const passages = turn.passages ?? [];
@@ -442,7 +450,10 @@ export class MurmurChat extends Base {
       return a;
     });
     const parts: Node[] = [body];
-    if (finished && turn.interrupted) {
+    if (turn.error) {
+      // What was written before it failed is still worth reading.
+      parts.push(this.errorBox(turn.error, turn));
+    } else if (finished && turn.interrupted) {
       const row = el(doc, "div", { class: "row status" });
       row.append(text(doc, "span", this.t.interrupted), this.retryButton(turn));
       parts.push(row);
@@ -475,31 +486,33 @@ export class MurmurChat extends Base {
   }
 
   private async submit(): Promise<void> {
-    const question = this.input.value.trim();
-    if (!question || this.controller || this.preparing || !this.session) return;
+    await this.run(this.input.value.trim());
+  }
+
+  /** Asks a question, or with `again` the question of an answer that is not whole. */
+  private async run(question: string, again?: ChatTurn): Promise<void> {
+    const session = this.session;
+    if (!question || this.controller || this.preparing || !session) return;
     // Taken before the first wait: two quick presses of Enter are one question.
     this.preparing = true;
     try {
-      if (!(await this.canAnswer(this.session, question))) return;
+      if (!(await this.canAnswer(session, () => void this.run(question, again)))) {
+        if (!again) this.offer(question);
+        return;
+      }
     } finally {
       this.preparing = false;
     }
-    const doc = this.ownerDocument;
-    if (this.session.sync()) this.renderChat();
+    if (session.sync()) this.renderChat();
     void this.drawWithheld();
-    this.log.querySelector(".cleared")?.remove();
-    this.input.value = "";
-    this.autosize();
-    this.log.append(this.turnNode({ role: "user", content: question }));
-    const node = el(doc, "div", { class: "msg bot" });
-    const status = el(doc, "p", { class: "status" });
-    status.append(
-      el(doc, "span", { class: "lamp busy", "aria-hidden": "true" }),
-      doc.createTextNode(this.t.thinking),
-    );
-    node.append(status);
-    this.log.append(node);
-    this.log.scrollTop = this.log.scrollHeight;
+    for (const note of this.log.querySelectorAll(".cleared, .consent")) note.remove();
+    // Only the question asked leaves the field: the next one may have been typed meanwhile.
+    if (!again && this.input.value.trim() === question) {
+      this.input.value = "";
+      this.autosize();
+    }
+    const node = this.startAnswer(question, again);
+    if (!node) return;
     this.log.setAttribute("aria-busy", "true");
 
     const controller = new AbortController();
@@ -508,7 +521,7 @@ export class MurmurChat extends Base {
     this.emit({ state: "searching" });
     let started = false;
     try {
-      const turn = await this.session.ask(
+      const turn = await session.ask(
         question,
         (_text, t) => {
           if (!started) {
@@ -520,20 +533,23 @@ export class MurmurChat extends Base {
           if (stick) this.log.scrollTop = this.log.scrollHeight;
         },
         controller.signal,
+        again,
       );
-      this.fillAnswer(node, turn, true);
+      const kept = again && !session.turns.includes(turn) ? again : null;
+      const place = (again && this.answers.get(again)) ?? node;
+      this.fillAnswer(place, kept ?? turn, true);
+      if (kept && turn.error) place.append(this.errorBox(turn.error));
       this.emit(
         turn.error
           ? { state: "error" }
           : { state: "done", passages: turn.passages ?? [], cited: turn.cited ?? [] },
       );
     } catch (error) {
-      node.remove();
-      this.log.lastElementChild?.remove();
+      this.renderChat();
       this.emit({ state: "idle" });
       // Back in the field: going back from the settings must not cost the question.
-      this.input.value ||= question;
-      if (error instanceof SetupNeeded) await this.showSetup(question);
+      if (!again) this.offer(question);
+      if (error instanceof SetupNeeded) await this.showSetup(() => void this.run(question, again));
       else throw error;
     } finally {
       this.controller = null;
@@ -545,23 +561,53 @@ export class MurmurChat extends Base {
     }
   }
 
-  /** Whether there is a model to ask; if not, asks the visitor for what is missing. */
-  private async canAnswer(session: ChatSession, question: string): Promise<boolean> {
+  /**
+   * Draws a question and the place of its answer, still to come. A second try goes under what the
+   * first one left, which stays until there is something better. Null when it is gone.
+   */
+  private startAnswer(question: string, again?: ChatTurn): HTMLElement | null {
+    const doc = this.ownerDocument;
+    const status = el(doc, "p", { class: "status" });
+    status.append(
+      el(doc, "span", { class: "lamp busy", "aria-hidden": "true" }),
+      doc.createTextNode(this.t.thinking),
+    );
+    if (again) {
+      const place = this.session?.turns.includes(again) && this.answers.get(again);
+      if (!place) return null;
+      const node = el(doc, "div");
+      node.append(status);
+      if (again.content.trim()) place.append(node);
+      else place.replaceChildren(node);
+      return node;
+    }
+    const node = el(doc, "div", { class: "msg bot" });
+    node.append(status);
+    this.log.append(this.turnNode({ role: "user", content: question }), node);
+    this.log.scrollTop = this.log.scrollHeight;
+    return node;
+  }
+
+  /**
+   * Whether there is a model to ask; if not, asks the visitor for what is missing. `resume` asks
+   * the question again once they have answered.
+   */
+  private async canAnswer(session: ChatSession, resume: () => void): Promise<boolean> {
     await session.settleChoice();
     if (
       session.needsDownloadConsent ||
       (session.mode === "local" && !(await session.canRunLocally()))
     ) {
-      await this.showConsent(question);
+      await this.showConsent(resume);
       return false;
     }
     if (!(await session.needsSetup())) return true;
-    await this.showSetup(question);
+    await this.showSetup(resume);
     return false;
   }
 
   /** Asks the visitor before downloading the in-browser model, or says why it cannot run. */
-  private async showConsent(question: string): Promise<void> {
+  private async showConsent(resume: () => void): Promise<void> {
     if (!this.session) return;
     this.log.querySelector(".consent")?.remove();
     const doc = this.ownerDocument;
@@ -573,7 +619,7 @@ export class MurmurChat extends Base {
     const useKey = () => {
       card.remove();
       session.useLocal(false);
-      void this.showSetup(question);
+      void this.showSetup(resume);
     };
     if (!(await session.canRunLocally())) {
       card.append(text(doc, "p", session.keyAllowed ? t.localNoWebGPU : t.localNoWebGPUOnly));
@@ -598,8 +644,7 @@ export class MurmurChat extends Base {
       go.addEventListener("click", () => {
         session.agreeToDownload();
         card.remove();
-        this.input.value ||= question;
-        void this.submit();
+        resume();
       });
       row.append(go);
       if (session.keyAllowed) {
@@ -616,7 +661,7 @@ export class MurmurChat extends Base {
   }
 
   /** The visitor's model settings, drawn from llm-connect's store. */
-  private async showSetup(pending?: string): Promise<void> {
+  private async showSetup(resume?: () => void): Promise<void> {
     if (!this.session) return;
     const doc = this.ownerDocument;
     const store = await this.session.store();
@@ -651,10 +696,7 @@ export class MurmurChat extends Base {
     localBtn.addEventListener("click", () => {
       session.useLocal(true);
       this.hideSetup();
-      if (pending) {
-        this.input.value = pending;
-        void this.submit();
-      }
+      resume?.();
     });
     // The block says which of the two is in use: the browser model (the default) or a key.
     const switchToKey = el(doc, "button", { class: "link-btn", type: "button" });
@@ -747,10 +789,7 @@ export class MurmurChat extends Base {
       session.keepForPage(saved.persisted ? null : saved.settings);
       this.hideSetup();
       this.storageNote.hidden = saved.persisted;
-      if (pending) {
-        this.input.value = pending;
-        void this.submit();
-      }
+      resume?.();
     });
     forget.addEventListener("click", () => {
       session.keepForPage(null);

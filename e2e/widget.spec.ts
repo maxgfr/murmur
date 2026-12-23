@@ -77,6 +77,45 @@ test.describe("on a host page, without an index", () => {
     await expect(log).toContainText("one script tag");
   });
 
+  test("a question typed while one is being sent stays in the field", async ({ page }) => {
+    await page.goto("/page.html");
+    const widget = page.locator("murmur-chat");
+    await widget.locator(".launcher").click();
+    await widget.getByRole("textbox").evaluate((input) => {
+      const field = input as HTMLTextAreaElement;
+      field.value = "Horaires ?";
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      field.value = "Et le lundi ?";
+    });
+    await expect(widget.getByRole("log")).toContainText("one script tag");
+    await expect(widget.locator(".msg.user")).toHaveText("Horaires ?");
+    await expect(widget.getByRole("textbox")).toHaveValue("Et le lundi ?");
+  });
+
+  test("trying again costs neither the cut answer nor the question being typed", async ({
+    page,
+  }) => {
+    await page.goto("/page.html?model=slow");
+    const widget = await ask(page, "Horaires ?");
+    const log = widget.getByRole("log");
+    await expect(log).toContainText("From this");
+    await widget.getByRole("button", { name: "Arrêter" }).click();
+    await widget.getByRole("textbox").fill("Et le lundi ?");
+
+    await page.route("**/mock/v1/**", (route) => route.abort());
+    await log.getByRole("button", { name: "Réessayer" }).click();
+    await expect(log.getByRole("alert")).toBeVisible({ timeout: 15000 });
+    await expect(log).toContainText("From this");
+    await expect(widget.getByRole("textbox")).toHaveValue("Et le lundi ?");
+
+    await page.unroute("**/mock/v1/**");
+    await log.getByRole("button", { name: "Réessayer" }).click();
+    await expect(log).toContainText("one script tag", { timeout: 15000 });
+    await expect(log.getByRole("alert")).toHaveCount(0);
+    await expect(log.locator(".msg.user")).toHaveCount(1);
+    await expect(widget.getByRole("textbox")).toHaveValue("Et le lundi ?");
+  });
+
   test("two quick presses of Enter are one question", async ({ page }) => {
     await page.goto("/page.html");
     const widget = page.locator("murmur-chat");

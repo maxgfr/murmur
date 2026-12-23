@@ -440,15 +440,20 @@ export class ChatSession {
     })();
   }
 
-  /** Asks a question; `onText` receives the answer so far. Resolves to the finished turn. */
+  /**
+   * Asks a question; `onText` receives the answer so far. Resolves to the finished turn.
+   * With `again`, asks the question of that answer once more, from where it stands in the
+   * conversation: the old answer stays until a new one can take its place.
+   */
   async ask(
     question: string,
     onText: (text: string, turn: ChatTurn) => void,
     signal: AbortSignal,
+    again?: ChatTurn,
   ): Promise<ChatTurn> {
     this.sync();
-    const before = [...this.turns];
-    this.turns.push({ id: newId(), role: "user", content: question });
+    const at = again ? this.turns.indexOf(again) : this.turns.length + 1;
+    const before = this.turns.slice(0, Math.max(0, at - 1));
     const turn: ChatTurn = {
       id: newId(),
       role: "assistant",
@@ -456,7 +461,7 @@ export class ChatSession {
       interrupted: true,
       about: this.about,
     };
-    this.turns.push(turn);
+    if (!again) this.turns.push({ id: newId(), role: "user", content: question }, turn);
     // Saved now too: a reload or a click on a source mid-answer keeps the question.
     this.persist();
     try {
@@ -495,13 +500,18 @@ export class ChatSession {
       if (signal.aborted) {
         turn.cited = [];
       } else if (error instanceof SetupNeeded) {
-        this.turns = this.turns.slice(0, -2);
+        if (!again) this.turns = this.turns.slice(0, -2);
         throw error;
       } else {
         turn.error = await this.describe(error);
         delete turn.interrupted;
       }
     } finally {
+      this.persist();
+    }
+    const answered = !turn.error && !signal.aborted && turn.content.trim();
+    if (again && (answered || !again.content.trim())) {
+      this.turns = this.turns.map((old) => (old === again ? turn : old));
       this.persist();
     }
     return turn;
