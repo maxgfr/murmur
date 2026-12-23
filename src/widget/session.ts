@@ -486,13 +486,18 @@ function savedTurns(saved: string | null): ChatTurn[] {
     return [];
   }
   if (!Array.isArray(turns)) return [];
-  return turns.filter((turn: ChatTurn | null) => {
+  const read: ChatTurn[] = turns.filter((turn: ChatTurn | null) => {
     if (turn?.role !== "user" && turn?.role !== "assistant") return false;
     if (typeof turn.content !== "string") return false;
     const { passages } = turn;
     if (passages === undefined) return true;
     return Array.isArray(passages) && passages.every((p) => typeof p?.url === "string");
   });
+  // Every answer that ended has `cited` or `error`. One without either was cut by a reload,
+  // under a version (up to 2.1.11) that did not write it down.
+  return read.map((turn) =>
+    turn.role === "assistant" && !turn.cited && !turn.error ? { ...turn, interrupted: true } : turn,
+  );
 }
 
 function readLocal(key: string): string | null {

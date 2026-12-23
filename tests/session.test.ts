@@ -193,6 +193,19 @@ describe("ChatSession", () => {
     expect(new ChatSession({ index }).turns.at(-1)?.interrupted).toBe(true);
   });
 
+  test("an answer cut under an older version is not a page that says nothing", () => {
+    const { historyKey } = new ChatSession({}) as unknown as { historyKey: string };
+    const saved = [
+      { role: "user", content: "cut?" },
+      { role: "assistant", content: "" },
+      { role: "user", content: "nothing found?" },
+      { role: "assistant", content: "", passages: [], cited: [] },
+    ];
+    sessionStorage.setItem(historyKey, JSON.stringify(saved));
+    const { turns } = new ChatSession({});
+    expect(turns.map((t) => t.interrupted)).toEqual([undefined, true, undefined, undefined]);
+  });
+
   describe("two pages of one tab", () => {
     const page = () => new ChatSession({ index, model: model("12 euros [1].") });
     const ask = (session: ChatSession, question: string) =>
