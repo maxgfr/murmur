@@ -12,7 +12,7 @@ const index = buildIndex([
   },
 ]);
 
-function mockModel(chunks: string[]) {
+function mockModel(chunks: string[], reason: "stop" | "length" | "content-filter" = "stop") {
   return new MockLanguageModelV4({
     doStream: async () => ({
       stream: convertArrayToReadableStream([
@@ -21,7 +21,7 @@ function mockModel(chunks: string[]) {
         { type: "text-end", id: "t" },
         {
           type: "finish",
-          finishReason: { unified: "stop", raw: "stop" },
+          finishReason: { unified: reason, raw: reason },
           usage: {
             inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
             outputTokens: { total: 1, text: 1, reasoning: 0 },
@@ -90,6 +90,22 @@ describe("createMurmur", () => {
     const past = JSON.stringify(model.doStreamCalls[0]?.prompt.slice(1));
     expect(past).toContain("There is none.");
     expect(past).not.toContain("[3]");
+  });
+
+  test("a past answer made of citations alone is not sent, nor is its question", async () => {
+    const model = mockModel(["12 € [1]."]);
+    const answer = await createMurmur({ index, model }).ask("and the yearly plan, in euros?", {
+      history: [
+        { role: "user", content: "pro plan?" },
+        { role: "assistant", content: "It is 12 €." },
+        { role: "user", content: "says who?" },
+        { role: "assistant", content: "[1]" },
+      ],
+    });
+    for await (const _ of answer.textStream);
+    const prompt = model.doStreamCalls[0]?.prompt ?? [];
+    expect(prompt.map((m) => m.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(JSON.stringify(prompt)).not.toContain("says who?");
   });
 
   test("surfaces a provider error", async () => {

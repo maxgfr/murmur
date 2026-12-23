@@ -72,6 +72,21 @@ export function isSmallTalk(question: string): boolean {
   );
 }
 
+/**
+ * The history a model can be sent. Past answers lose their citations, since this question's
+ * sources are numbered anew. One that was nothing else goes with its question: providers refuse
+ * an empty message, and the question alone would be answered again.
+ */
+function sendable(history: readonly Turn[]): Turn[] {
+  const out: Turn[] = [];
+  for (const { role, content } of history) {
+    const text = role === "assistant" ? stripCitations(content) : content;
+    if (text.trim()) out.push({ role, content: text });
+    else if (role === "assistant" && out.at(-1)?.role === "user") out.pop();
+  }
+  return out;
+}
+
 /** A question-answering engine over a site, without any UI. */
 export function createMurmur(options: MurmurOptions): Murmur {
   const retriever =
@@ -83,7 +98,8 @@ export function createMurmur(options: MurmurOptions): Murmur {
 
   return {
     retriever,
-    async ask(question, { history = [], signal } = {}) {
+    async ask(question, { history: past = [], signal } = {}) {
+      const history = sendable(past);
       const searchOptions: { limit?: number; budgetTokens?: number } = {};
       if (options.limit !== undefined) searchOptions.limit = options.limit;
       if (options.budgetTokens !== undefined) searchOptions.budgetTokens = options.budgetTokens;
@@ -104,14 +120,7 @@ export function createMurmur(options: MurmurOptions): Murmur {
         .join("\n\n");
       const turns = history.slice(-(options.historyTurns ?? 6) * 2);
       const messages: ModelMessage[] = [
-        // Past answers lose their citations: this question's sources are numbered anew.
-        ...turns.map(
-          (t) =>
-            ({
-              role: t.role,
-              content: t.role === "assistant" ? stripCitations(t.content) : t.content,
-            }) as ModelMessage,
-        ),
+        ...turns.map(({ role, content }) => ({ role, content }) as ModelMessage),
         { role: "user", content: question },
       ];
       const model = typeof options.model === "function" ? await options.model() : options.model;
