@@ -43,10 +43,14 @@ export function pageSections(
   };
 }
 
-/** An index of these pages, ready to save as JSON or to pass to the widget. */
+/**
+ * An index of these pages, ready to save as JSON or to pass to the widget. A page without
+ * anything to read is not listed: there is nothing to answer from, and it may be one the owner
+ * left out.
+ */
 export function indexPages(pages: readonly PageInput[], options: IndexOptions = {}): MurmurIndex {
   return buildIndex(
-    pages.map((p) => pageSections(p, options)),
+    pages.map((p) => pageSections(p, options)).filter((p) => p.sections.length),
     options.maxChunk ?? MAX_CHUNK,
   );
 }

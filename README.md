@@ -34,7 +34,7 @@ The widget lives in a Shadow DOM and is restyled through `--murmur-accent`, `--m
 npx murmur-rag index ./dist --out ./dist/murmur-index.json
 ```
 
-Reads every `.html`, `.md` and `.txt` file (or a live `sitemap.xml`), keeps the content of `main` / `article` / `body`, skips navigation, headers, footers, forms, scripts and anything marked `data-murmur-ignore`, and cuts pages into passages under their headings. Options: `--base` (URL prefix), `--root`, `--exclude`, `--max-chunk`.
+Reads every `.html`, `.md` and `.txt` file (or a live `sitemap.xml`), keeps the content of `main` / `article` / `body`, skips navigation, headers, footers, forms, scripts and anything marked `data-murmur-ignore` (its headings, and the page's title, too), and cuts pages into passages under their headings. Options: `--base` (URL prefix), `--root`, `--exclude`, `--max-chunk`.
 
 ## AI models and keys
 

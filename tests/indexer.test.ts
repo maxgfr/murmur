@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { parseHTML } from "linkedom";
 import { pageOf, urlOf } from "../src/indexer/files";
-import { extractSections, indexPages } from "../src/indexer/index";
+import { DEFAULT_EXCLUDE, extractSections, indexPages } from "../src/indexer/index";
 
 const parseHtml = (html: string) => parseHTML(html).document as unknown as Document;
 
@@ -64,6 +64,56 @@ describe("files", () => {
   test("pageOf picks the format from the extension", () => {
     expect(pageOf("/a", "x", ".md")).toEqual({ url: "/a", markdown: "x" });
     expect(pageOf("/a", "x", ".htm")).toEqual({ url: "/a", html: "x" });
+  });
+});
+
+describe("what the owner left out", () => {
+  const page = (body: string, title = "Site") =>
+    `<html><head><title>${title}</title></head><body>${body}</body></html>`;
+  const read = (html: string, options = {}) => extractSections(parseHtml(html), options);
+
+  test("is not the title, even when <title> repeats it", () => {
+    const h1 = "<h1 data-murmur-ignore>Private</h1><p>Visible.</p>";
+    expect(read(page(`<main>${h1}</main>`)).title).toBe("Site");
+    expect(read(page(`<main>${h1}</main>`, "Private · Site")).title).toBe("");
+    expect(read(page(`<main>${h1}<h1>Public</h1></main>`)).title).toBe("Public");
+    const draft = page(`<main><div class="draft"><h1>Private</h1></div>x</main>`);
+    expect(read(draft, { exclude: `${DEFAULT_EXCLUDE},.draft` }).title).toBe("Site");
+  });
+
+  test("is not in a heading or its anchor", () => {
+    const html = `<main><h1>Plans <i data-murmur-ignore>internal</i></h1><p>a</p>
+      <h2>Prices <i data-murmur-ignore>secret</i></h2><p>b</p></main>`;
+    const { title, sections } = read(html);
+    expect(title).toBe("Plans");
+    expect(sections.map((s) => [s.heading, s.anchor])).toEqual([
+      ["Plans", "plans"],
+      ["Prices", "prices"],
+    ]);
+  });
+
+  test("may be the whole page, which is then not in the index at all", () => {
+    for (const html of [
+      page("<main data-murmur-ignore><h1>Private</h1><p>secret</p></main>", "Private"),
+      page("<main><p>secret</p></main>", "Private").replace("<body", "<body data-murmur-ignore"),
+    ]) {
+      const index = indexPages(
+        [
+          { url: "/private/", html },
+          { url: "/faq", text: "Yes." },
+        ],
+        { parseHtml },
+      );
+      expect(JSON.stringify(index)).not.toMatch(/private|secret/i);
+      expect(index.chunks.map((c) => index.docs[c.doc]?.url)).toEqual(["/faq"]);
+    }
+  });
+
+  test("does not cost a page the title it shows in its header, or a site inside a form", () => {
+    const html = `<form><main><header><h1>Guide</h1></header><p>text</p></main></form>`;
+    const { title, sections } = read(page(html, "Guide · Acme"));
+    expect(title).toBe("Guide");
+    expect(sections[0]?.text).toBe("text");
   });
 });
 
