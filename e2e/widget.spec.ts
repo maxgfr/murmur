@@ -192,13 +192,7 @@ test.describe("on a phone", () => {
 });
 
 test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
-  for (const path of [
-    "/",
-    "/fr/",
-    "/guide.html",
-    "/playground.html",
-    "/page.html",
-  ]) {
+  for (const path of ["/", "/fr/", "/guide.html", "/playground.html", "/page.html"]) {
     test(path, async ({ page }) => {
       await page.route(/models\.dev|openrouter\.ai/, (r) => r.abort());
       await page.goto(path);
