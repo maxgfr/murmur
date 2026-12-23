@@ -193,6 +193,53 @@ describe("ChatSession", () => {
     expect(new ChatSession({ index }).turns.at(-1)?.interrupted).toBe(true);
   });
 
+  describe("two pages of one tab", () => {
+    const page = () => new ChatSession({ index, model: model("12 euros [1].") });
+    const ask = (session: ChatSession, question: string) =>
+      session.ask(question, () => {}, new AbortController().signal);
+    const asked = () => page().turns.flatMap((t) => (t.role === "user" ? [t.content] : []));
+
+    test("a page brought back by Back does not write over what was said since", async () => {
+      const home = page();
+      await ask(home, "on home?");
+      await ask(page(), "on the guide?");
+      home.persist(); // what leaving it, or reloading it, does
+      expect(asked()).toEqual(["on home?", "on the guide?"]);
+      await ask(home, "home again?");
+      expect(asked()).toEqual(["on home?", "on the guide?", "home again?"]);
+    });
+
+    test("what one page cleared does not come back from the other", async () => {
+      const home = page();
+      await ask(home, "on home?");
+      const guide = page();
+      guide.clear();
+      await ask(guide, "on the guide?");
+      home.persist();
+      expect(asked()).toEqual(["on the guide?"]);
+    });
+
+    test("an answer that ends after the other page wrote is saved whole", async () => {
+      const home = page();
+      let left = false;
+      await home.ask(
+        "on home?",
+        async () => {
+          if (left) return;
+          left = true;
+          home.persist();
+          const guide = page();
+          guide.turns.push({ role: "user", content: "x" }, { role: "assistant", content: "y" });
+          guide.persist();
+        },
+        new AbortController().signal,
+      );
+      const turns = page().turns;
+      expect(turns.map((t) => t.content)).toEqual(["on home?", "12 euros.", "x", "y"]);
+      expect(turns[1]?.interrupted).toBeUndefined();
+    });
+  });
+
   test("starts empty from a saved conversation it cannot read", () => {
     const { historyKey } = new ChatSession({}) as unknown as { historyKey: string };
     for (const saved of ["{", "null", '{"turns":[]}', "[null, 3]", '[{"role":"user"}]']) {

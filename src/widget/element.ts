@@ -66,6 +66,14 @@ export class MurmurChat extends Base {
   private preparing = false;
   /** A reload in the middle of an answer keeps what was already written. */
   private readonly onLeave = () => this.session?.persist();
+  /** "Back" brings a page back as it was left: the conversation may have gone on elsewhere. */
+  private readonly onReturn = (event: PageTransitionEvent) => {
+    if (!event.persisted || !this.session?.sync()) return;
+    if (this.controller) this.stale = true;
+    else this.renderChat();
+  };
+  /** The conversation changed while an answer was being drawn. */
+  private stale = false;
   private built = false;
   private unsubscribe: (() => void) | null = null;
   private unsubscribeLocal: (() => void) | null = null;
@@ -89,11 +97,13 @@ export class MurmurChat extends Base {
 
   connectedCallback(): void {
     globalThis.addEventListener("pagehide", this.onLeave);
+    globalThis.addEventListener("pageshow", this.onReturn);
     this.build();
   }
 
   disconnectedCallback(): void {
     globalThis.removeEventListener("pagehide", this.onLeave);
+    globalThis.removeEventListener("pageshow", this.onReturn);
     this.controller?.abort();
     this.unsubscribe?.();
     this.unsubscribeLocal?.();
@@ -450,6 +460,7 @@ export class MurmurChat extends Base {
       this.preparing = false;
     }
     const doc = this.ownerDocument;
+    if (this.session.sync()) this.renderChat();
     this.log.querySelector(".cleared")?.remove();
     this.input.value = "";
     this.autosize();
@@ -502,6 +513,8 @@ export class MurmurChat extends Base {
       this.controller = null;
       this.setSendMode("send");
       this.log.setAttribute("aria-busy", "false");
+      if (this.stale) this.renderChat();
+      this.stale = false;
       this.log.scrollTop = this.log.scrollHeight;
     }
   }

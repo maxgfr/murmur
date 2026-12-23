@@ -55,6 +55,8 @@ export interface WidgetOptions {
 }
 
 export interface ChatTurn extends Turn {
+  /** Tells turns apart when two pages of one tab hold the same conversation. */
+  id?: string;
   passages?: Pick<Passage, "url" | "anchor" | "title" | "heading">[];
   cited?: number[];
   error?: string;
@@ -86,6 +88,8 @@ export class ChatSession {
   // filled it, as on a GitHub Pages user site): they hold until the page goes.
   private readonly choices = new Map<string, string | null>();
   private readonly historyKey: string;
+  /** The conversation as this page last read it from the tab, or wrote it there. */
+  private saved: string | null = null;
   private readonly key: string;
   private local: LocalState = { status: "idle" };
   private readonly localListeners = new Set<(state: LocalState) => void>();
@@ -94,10 +98,11 @@ export class ChatSession {
     this.key = options.storageKey ?? "murmur";
     this.historyKey = `${options.storageKey ?? "murmur"}-chat:${location.pathname.split("/")[1] ?? ""}`;
     try {
-      this.turns = savedTurns(sessionStorage.getItem(this.historyKey));
+      this.saved = sessionStorage.getItem(this.historyKey);
     } catch {
-      this.turns = [];
+      // Storage blocked: the conversation lasts for the page.
     }
+    this.turns = savedTurns(this.saved);
   }
 
   private get configured(): WidgetMode {
@@ -225,9 +230,30 @@ export class ChatSession {
     this.writeChoice(`${this.key}-local-consent`, "1");
   }
 
-  persist(): void {
+  /**
+   * Takes in what another page of this tab saved since: a page the browser brings back with
+   * "Back", or a frame, holds an older conversation. True when there was something new.
+   */
+  sync(): boolean {
+    let stored: string | null;
     try {
-      sessionStorage.setItem(this.historyKey, JSON.stringify(this.turns.slice(-30)));
+      stored = sessionStorage.getItem(this.historyKey);
+    } catch {
+      return false;
+    }
+    if (stored === this.saved) return false;
+    const mine = this.turns.slice(-KEPT);
+    this.turns = mergeTurns(savedTurns(this.saved), mine, savedTurns(stored));
+    this.saved = stored;
+    return true;
+  }
+
+  persist(): void {
+    this.sync();
+    try {
+      const turns = JSON.stringify(this.turns.slice(-KEPT));
+      sessionStorage.setItem(this.historyKey, turns);
+      this.saved = turns;
     } catch {
       // Storage full or blocked: the conversation lasts for the page.
     }
@@ -235,6 +261,7 @@ export class ChatSession {
 
   /** Starts over; returns what was there, for `restore`. */
   clear(): ChatTurn[] {
+    this.sync();
     const before = this.turns;
     this.turns = [];
     this.persist();
@@ -242,7 +269,8 @@ export class ChatSession {
   }
 
   restore(turns: ChatTurn[]): void {
-    this.turns = turns;
+    this.sync();
+    this.turns = [...turns, ...this.turns];
     this.persist();
   }
 
@@ -356,9 +384,10 @@ export class ChatSession {
     onText: (text: string, turn: ChatTurn) => void,
     signal: AbortSignal,
   ): Promise<ChatTurn> {
+    this.sync();
     const history = this.history();
-    this.turns.push({ role: "user", content: question });
-    const turn: ChatTurn = { role: "assistant", content: "", interrupted: true };
+    this.turns.push({ id: newId(), role: "user", content: question });
+    const turn: ChatTurn = { id: newId(), role: "assistant", content: "", interrupted: true };
     this.turns.push(turn);
     // Saved now too: a reload or a click on a source mid-answer keeps the question.
     this.persist();
@@ -391,7 +420,7 @@ export class ChatSession {
       if (signal.aborted) {
         turn.cited = [];
       } else if (error instanceof SetupNeeded) {
-        this.turns.splice(-2, 2);
+        this.turns = this.turns.slice(0, -2);
         throw error;
       } else {
         turn.error = await this.describe(error);
@@ -420,9 +449,42 @@ export class ChatSession {
   }
 }
 
+/** Turns kept in the tab. */
+const KEPT = 30;
+
+const newId = (): string => Math.random().toString(36).slice(2, 12);
+
+/**
+ * One conversation out of three states of it: what is `stored` now, plus what this page added,
+ * changed or removed (`mine`) since the state both started from (`base`). Whichever page writes
+ * last, neither loses an exchange, and one that was cleared does not come back.
+ */
+function mergeTurns(base: ChatTurn[], mine: ChatTurn[], stored: ChatTurn[]): ChatTurn[] {
+  // Turns saved before they had an id are told apart by what they say.
+  const key = (turn: ChatTurn) => turn.id ?? `${turn.role}:${turn.content}`;
+  const index = (turns: ChatTurn[]) => new Map(turns.map((turn) => [key(turn), turn]));
+  const [was, have, there] = [index(base), index(mine), index(stored)];
+  const same = (a: ChatTurn, b?: ChatTurn) => JSON.stringify(a) === JSON.stringify(b);
+
+  const kept = stored.flatMap((turn) => {
+    const before = was.get(key(turn));
+    const own = have.get(key(turn));
+    if (!own) return before ? [] : [turn];
+    const changedHere = before && !same(own, before);
+    return [changedHere || same(own, turn) ? own : turn];
+  });
+  const added = mine.filter((turn) => !was.has(key(turn)) && !there.has(key(turn)));
+  return [...kept, ...added];
+}
+
 /** A conversation as this tab saved it; whatever does not look like one is left out. */
 function savedTurns(saved: string | null): ChatTurn[] {
-  const turns: unknown = JSON.parse(saved ?? "[]");
+  let turns: unknown;
+  try {
+    turns = JSON.parse(saved ?? "[]");
+  } catch {
+    return [];
+  }
   if (!Array.isArray(turns)) return [];
   return turns.filter((turn: ChatTurn | null) => {
     if (turn?.role !== "user" && turn?.role !== "assistant") return false;
