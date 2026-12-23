@@ -98,7 +98,8 @@ function config(): { attrs: [string, string][]; options: WidgetOptions } {
     if (value("model")) llm.model = value("model");
   }
   const preload = value("preload");
-  if ((mode === "local" || mode === "auto") && preload && preload !== "question") {
+  // "consent" is the default: the others download without asking, so they are written out.
+  if ((mode === "local" || mode === "auto") && preload && preload !== "consent") {
     add("data-preload", preload);
     options.preload = preload as NonNullable<WidgetOptions["preload"]>;
   }

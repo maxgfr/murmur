@@ -40,9 +40,10 @@ export interface WidgetOptions {
   mode?: WidgetMode;
   /**
    * When the in-browser model downloads (about 1.1 GB, once; then it loads from the browser's
-   * cache): `question` (default) on the first question, `open` when the panel opens, `idle` as
-   * soon as the page is idle, `consent` after the visitor agrees on a prompt. A model already in
-   * the cache is prepared in the background whatever this says, without network.
+   * cache): `consent` (default) after the visitor agrees on a prompt that names its size. The
+   * others start without asking, which is the owner's call: `question` on the first question,
+   * `open` when the panel opens, `idle` as soon as the page is idle. A model already in the cache
+   * is prepared in the background whatever this says, without network.
    */
   preload?: Preload;
   /**
@@ -193,13 +194,16 @@ export class ChatSession {
 
   /** A model already in the browser's cache is prepared right away: no network, no prompt. */
   async warmUpIfCached(): Promise<void> {
-    if (this.mode !== "local" || this.preload === "consent") return;
+    if (this.mode === "local" && (await this.isCached())) await this.warmUp();
+  }
+
+  private async isCached(): Promise<boolean> {
     const { isLocalModelCached } = await import("../local/index");
-    if (await isLocalModelCached(await this.localSpec())) await this.warmUp();
+    return isLocalModelCached(await this.localSpec());
   }
 
   get preload(): Preload {
-    return this.options.preload ?? "question";
+    return this.options.preload ?? "consent";
   }
 
   /**
@@ -236,7 +240,7 @@ export class ChatSession {
     this.engine = null;
   }
 
-  /** Whether the visitor must still agree to download the in-browser model (`preload: "consent"`). */
+  /** Whether the visitor has yet to agree to a download, unless the owner chose when it starts. */
   get needsDownloadConsent(): boolean {
     return (
       this.mode === "local" &&
@@ -244,6 +248,11 @@ export class ChatSession {
       this.local.status !== "ready" &&
       this.readChoice(`${this.key}-local-consent`) !== "1"
     );
+  }
+
+  /** Whether to ask before the next question: not when the model is in the cache already. */
+  async mustAskToDownload(): Promise<boolean> {
+    return this.needsDownloadConsent && !(await this.isCached());
   }
 
   agreeToDownload(): void {

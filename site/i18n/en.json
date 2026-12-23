@@ -130,7 +130,7 @@
   "wire.modeAuto": "Browser, key optional",
   "wire.modeAutoHint": "The browser model, and visitors may connect their own key instead.",
   "wire.preload": "Download",
-  "wire.preloadQuestion": "On the first question",
+  "wire.preloadQuestion": "On the first question, without asking",
   "wire.preloadOpen": "When the bubble opens",
   "wire.preloadIdle": "As soon as the page is idle",
   "wire.preloadConsent": "After asking the visitor",

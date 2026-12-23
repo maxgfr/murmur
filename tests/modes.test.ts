@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { LlmSettings } from "llm-connect";
 import { optionsFromDataset } from "../src/embed";
+import { DEFAULT_LOCAL_MODEL } from "../src/local/index";
 import { ChatSession } from "../src/widget/session";
 import { installBrowserGlobals } from "./stubs";
 
@@ -34,10 +35,35 @@ describe("data-mode", () => {
 });
 
 describe("data-preload", () => {
-  test("defaults to the first question, with no prompt", () => {
-    const s = new ChatSession({});
-    expect(s.preload).toBe("question");
-    expect(s.needsDownloadConsent).toBe(false);
+  test("asks before the download, unless the owner chose when it starts", () => {
+    expect(new ChatSession({}).needsDownloadConsent).toBe(true);
+    expect(new ChatSession({ mode: "local" }).needsDownloadConsent).toBe(true);
+    for (const preload of ["question", "open", "idle"] as const)
+      expect(new ChatSession({ preload }).needsDownloadConsent).toBe(false);
+    expect(new ChatSession({ llm: proxy }).needsDownloadConsent).toBe(false);
+  });
+
+  test("does not ask again for a model that is in the cache, whole", async () => {
+    const { id, dtype, sizeMB } = DEFAULT_LOCAL_MODEL;
+    const url = `https://huggingface.co/${id}/resolve/main/onnx/model_${dtype}.onnx`;
+    const files = new Map<string, number>([[url, 200_000]]);
+    const cache = {
+      keys: async () => [...files.keys()].map((file) => ({ url: file })),
+      match: async (r: { url: string }) =>
+        new Response("", { headers: { "content-length": String(files.get(r.url)) } }),
+    };
+    const before = Object.getOwnPropertyDescriptor(globalThis, "caches");
+    const fake = { has: async () => true, open: async () => cache };
+    Object.defineProperty(globalThis, "caches", { configurable: true, value: fake });
+    try {
+      // The small file alone: the download was cut, and the rest is still to come.
+      expect(await new ChatSession({}).mustAskToDownload()).toBe(true);
+      files.set(`${url}_data`, sizeMB * 1e6);
+      expect(await new ChatSession({}).mustAskToDownload()).toBe(false);
+    } finally {
+      if (before) Object.defineProperty(globalThis, "caches", before);
+      else Reflect.deleteProperty(globalThis, "caches");
+    }
   });
 
   test("consent asks once", () => {

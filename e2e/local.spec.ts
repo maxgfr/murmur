@@ -32,7 +32,9 @@ test.describe("model in the browser", () => {
     expect(hub).toEqual([]);
   });
 
-  test("by default the first question starts the download, with no prompt", async ({ page }) => {
+  test("by default nothing downloads before a yes, given with the size in sight", async ({
+    page,
+  }) => {
     await webgpu(page, true);
     const hub: string[] = [];
     await page.route(/huggingface\.co|hf\.co|cdn\.jsdelivr\.net/, (r) => {
@@ -40,6 +42,26 @@ test.describe("model in the browser", () => {
       return r.abort();
     });
     await page.goto("/page.html?local=1");
+    const widget = await ask(page, "Horaires ?");
+    await expect(widget.locator(".consent")).toContainText("1,1 Go");
+    await expect(widget.getByRole("textbox")).toHaveValue("Horaires ?");
+    await page.waitForTimeout(500);
+    expect(hub).toEqual([]);
+    await widget.getByRole("button", { name: "Télécharger et répondre" }).click();
+    await expect(widget.locator(".msg.user")).toHaveText("Horaires ?");
+    await expect.poll(() => hub.length, { timeout: 15000 }).toBeGreaterThan(0);
+  });
+
+  test("preload=question starts the download with the first question, with no prompt", async ({
+    page,
+  }) => {
+    await webgpu(page, true);
+    const hub: string[] = [];
+    await page.route(/huggingface\.co|hf\.co|cdn\.jsdelivr\.net/, (r) => {
+      hub.push(r.request().url());
+      return r.abort();
+    });
+    await page.goto("/page.html?local=1&preload=question");
     await page.waitForTimeout(500);
     expect(hub).toEqual([]); // nothing before the question
     const widget = await ask(page, "Horaires ?");
@@ -104,6 +126,9 @@ test.describe("model in the browser", () => {
     const snippet = page.locator("#wire-snippet");
     await page.getByRole("radio", { name: /In the browser/ }).check({ force: true });
     await expect(snippet).toContainText('data-mode="local"');
+    await expect(snippet).not.toContainText("data-preload");
+    await page.getByRole("combobox", { name: "Download" }).selectOption("question");
+    await expect(snippet).toContainText('data-preload="question"');
     await page.getByRole("combobox", { name: "Download" }).selectOption("open");
     await expect(snippet).toContainText('data-preload="open"');
     await page.getByRole("radio", { name: /Visitors' key/ }).check({ force: true });

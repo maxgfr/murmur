@@ -595,7 +595,7 @@ export class MurmurChat extends Base {
   private async canAnswer(session: ChatSession, resume: () => void): Promise<boolean> {
     await session.settleChoice();
     if (
-      session.needsDownloadConsent ||
+      (await session.mustAskToDownload()) ||
       (session.mode === "local" && !(await session.canRunLocally()))
     ) {
       await this.showConsent(resume);
@@ -695,6 +695,8 @@ export class MurmurChat extends Base {
     inBrowser.append(localBtn, localHint);
     localBtn.addEventListener("click", () => {
       session.useLocal(true);
+      // Pressed under a line that gives the size of the download: no need to ask twice.
+      session.agreeToDownload();
       this.hideSetup();
       resume?.();
     });

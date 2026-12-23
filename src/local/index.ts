@@ -89,7 +89,8 @@ const CACHE_NAME = "transformers-cache";
 
 /**
  * Whether the model's weights are already in this browser's cache, so loading it needs no
- * network: the weights file for this dtype is looked up among the cached URLs.
+ * network: the weights for this dtype are looked up among the cached URLs. A download that was
+ * cut leaves its small files there, so their size counts too.
  */
 export async function isLocalModelCached(
   spec: LocalModelSpec = DEFAULT_LOCAL_MODEL,
@@ -99,7 +100,13 @@ export async function isLocalModelCached(
     const cache = await caches.open(CACHE_NAME);
     const weights = `/${spec.id}/resolve/`;
     const file = `model_${spec.dtype}.onnx`;
-    return (await cache.keys()).some((r) => r.url.includes(weights) && r.url.includes(file));
+    let bytes = 0;
+    for (const request of await cache.keys()) {
+      if (!request.url.includes(weights) || !request.url.includes(file)) continue;
+      // Transformers.js writes this header itself, from what it received.
+      bytes += Number((await cache.match(request))?.headers.get("content-length") ?? 0);
+    }
+    return bytes > 0 && bytes >= (spec.sizeMB * 1e6) / 2;
   } catch {
     return false;
   }

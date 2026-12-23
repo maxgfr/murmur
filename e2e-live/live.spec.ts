@@ -134,6 +134,7 @@ test.describe("the published script, on another origin", () => {
     await widget.locator(".launcher").click();
     await widget.getByRole("textbox").fill("Horaires ?");
     await widget.getByRole("textbox").press("Enter");
+    await widget.getByRole("button", { name: "Télécharger et répondre" }).click();
     await expect(widget.getByRole("alert")).toBeVisible({ timeout: 30000 });
     expect(pages.some((p) => /^200 .*transformers/.test(p))).toBe(true);
     expect(pages.filter((p) => !p.startsWith("200"))).toEqual([]);

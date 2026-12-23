@@ -130,7 +130,7 @@
   "wire.modeAuto": "Navigateur, clé en option",
   "wire.modeAutoHint": "Le modèle du navigateur, et le visiteur peut brancher sa clé à la place.",
   "wire.preload": "Téléchargement",
-  "wire.preloadQuestion": "À la première question",
+  "wire.preloadQuestion": "À la première question, sans demander",
   "wire.preloadOpen": "À l'ouverture de la bulle",
   "wire.preloadIdle": "Dès que la page est inactive",
   "wire.preloadConsent": "Après accord du visiteur",

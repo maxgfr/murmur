@@ -15,7 +15,7 @@
             <tr><td><code>data-index</code></td><td>URL of the index file written by <code>murmur index</code>, for example <code>/murmur-index.json</code>. Without it, the widget reads the current page.</td></tr>
             <tr><td><code>data-endpoint</code></td><td>URL of your OpenAI-compatible proxy (https). Visitors then chat without a key.</td></tr>
             <tr><td><code>data-mode</code></td><td><code>proxy</code>, <code>local</code>, <code>auto</code> (default) or <code>key</code>: who answers (see <a href="#ai-models-and-keys">AI models and keys</a>).</td></tr>
-            <tr><td><code>data-preload</code></td><td>When the in-browser model downloads: <code>question</code> (default), <code>open</code>, <code>idle</code> or <code>consent</code>.</td></tr>
+            <tr><td><code>data-preload</code></td><td>When the in-browser model downloads: <code>consent</code> (default), <code>question</code>, <code>open</code> or <code>idle</code>.</td></tr>
             <tr><td><code>data-local</code></td><td><code>false</code> turns off the model that runs in the visitor's browser, which is otherwise the default when there is no proxy: visitors then need their own key.</td></tr>
             <tr><td><code>data-provider</code></td><td>Provider preselected for visitors who bring their own key: <code>openai</code>, <code>anthropic</code>, <code>google</code>, <code>mistral</code>, <code>openrouter</code>, <code>groq</code>…</td></tr>
             <tr><td><code>data-model</code></td><td>Model id: the one preselected for visitors, or the one asked of your proxy.</td></tr>
@@ -71,13 +71,13 @@
         <table>
           <thead><tr><th><code>data-preload</code></th><th>Download starts</th></tr></thead>
           <tbody>
-            <tr><td><code>question</code> (default)</td><td>On the first question, with a discreet progress bar above the question field.</td></tr>
+            <tr><td><code>consent</code> (default)</td><td>After the visitor agrees on a prompt that names the model and its size.</td></tr>
+            <tr><td><code>question</code></td><td>On the first question, without asking, with a discreet progress bar above the question field.</td></tr>
             <tr><td><code>open</code></td><td>When the visitor opens the bubble, so it is often ready by the time they finish typing.</td></tr>
             <tr><td><code>idle</code></td><td>As soon as the page is idle, even if the visitor never opens the bubble.</td></tr>
-            <tr><td><code>consent</code></td><td>After the visitor agrees on a prompt that names the model and its size.</td></tr>
           </tbody>
         </table>
-        <p>The weights stay in the browser's cache, and murmur asks the browser to keep them (persistent storage) so a 1 GB download is not evicted. On the next visit, a model already in the cache is prepared in the background, without network, whatever <code>data-preload</code> says: the first answer then comes in a few seconds.</p>
+        <p>The weights stay in the browser's cache, and murmur asks the browser to keep them (persistent storage) so a 1 GB download is not evicted. On the next visit, a model already in the cache is prepared in the background, without network, whatever <code>data-preload</code> says: the first answer then comes in a few seconds. The last three values spend a visitor's data without asking: pick one only where that is expected, such as an internal site.</p>
         <p>It needs WebGPU (recent Chrome, Edge or Safari) and a GPU with about 1.5 GB of memory to spare; without it, the bubble says so. A 1.7B model is less precise than a hosted one.</p>
         <h3 id="visitor-key">Each visitor brings their key</h3>
         <p>With <code>data-mode="key"</code>, or from the AI settings in the default mode, the visitor picks a provider and a model, pastes a key, tests it and saves. <a href="https://github.com/maxgfr/llm-models/tree/main/packages/llm-connect">llm-connect</a> encrypts the key with AES-GCM under a key the page cannot export, keeps it in the browser (for the session, or on the device if the visitor asks) and sends it only to the chosen provider. The visitor can also point the widget at Ollama or LM Studio on their own machine.</p>
