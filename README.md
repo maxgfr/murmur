@@ -26,6 +26,8 @@ Paste the line before `</body>`. Without options, the bubble answers from the pa
 | `data-accent`, `data-theme`                                      | Any CSS colour; `auto`, `light` or `dark`                                                                                     |
 | `data-open`, `data-storage-key`                                  | Open on load; prefix of what the widget stores                                                                                |
 
+Every finished answer has a **Copy** button: the text, its numbered sources and their full addresses.
+
 The widget lives in a Shadow DOM and is restyled through `--murmur-accent`, `--murmur-accent-ink`, `--murmur-font`, `--murmur-radius` and `--murmur-z`. It emits `murmur:state` events (`searching`, `streaming`, `done`, `error`) with the passages found and cited.
 
 ## Index your site

@@ -21,6 +21,25 @@ test.describe("on a host page, without an index", () => {
     await expect(source).toHaveAttribute("href", /#horaires$/);
   });
 
+  test("copies an answer with the full address of its sources", async ({ page, context }) => {
+    // Stands in for the clipboard: the real one belongs to whoever runs the tests.
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text: string) => {
+            document.documentElement.dataset.copied = text;
+          },
+        },
+      });
+    });
+    await page.goto("/page.html");
+    const widget = await ask(page, "Quels sont les horaires ?");
+    await widget.getByRole("button", { name: "Copier" }).click();
+    await expect(widget.getByRole("button", { name: "Copié" })).toBeVisible();
+    const copied = await page.evaluate(() => document.documentElement.dataset.copied);
+    expect(copied).toMatch(/\n\nSources\n\[1\] .+: http:\/\/[^\n]+\/page\.html#horaires/);
+  });
+
   test("keeps the conversation and the open panel across a reload", async ({ page }) => {
     await page.goto("/page.html");
     const widget = await ask(page, "Commandes de gâteaux ?");

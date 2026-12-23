@@ -1,5 +1,6 @@
 import type { LlmSettingsState, LlmSettingsStore } from "../llm/index";
 import { cleanAnswer, dropUnknownCitations, outsideCode, passageHref } from "../rag/ground";
+import { answerText } from "./copy";
 import { type Messages, messagesFor, pickLanguage } from "./i18n";
 import { icon } from "./icons";
 import { renderMarkdown } from "./markdown";
@@ -372,6 +373,27 @@ export class MurmurChat extends Base {
     return retry;
   }
 
+  /** Copies an answer with the addresses of its sources, to paste in a mail or in notes. */
+  private copyButton(body: HTMLElement, answer: () => string): HTMLElement {
+    const doc = this.ownerDocument;
+    const copy = el(doc, "button", { class: "link-btn", type: "button", "aria-live": "polite" });
+    copy.textContent = this.t.copy;
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(answer());
+      } catch {
+        // Refused, by the policy of a frame for example: selected, it is one key press away.
+        doc.getSelection()?.selectAllChildren(body);
+        return;
+      }
+      copy.textContent = this.t.copied;
+      setTimeout(() => {
+        copy.textContent = this.t.copy;
+      }, 2000);
+    });
+    return copy;
+  }
+
   private turnNode(turn: ChatTurn): HTMLElement {
     const doc = this.ownerDocument;
     if (turn.role === "user") {
@@ -481,6 +503,20 @@ export class MurmurChat extends Base {
         list.append(li);
       }
       parts.push(list);
+    }
+    // Pages served over plain http have no clipboard.
+    if (finished && !turn.error && turn.content.trim() && navigator.clipboard) {
+      const shown = [...sources].map(([href, { label, passage: p }]) => ({
+        label,
+        href,
+        title: [p.title || p.url, p.heading !== p.title && p.heading].filter(Boolean).join(" › "),
+      }));
+      const labelOf = (n: number) => sources.get(key(n))?.label;
+      parts.push(
+        this.copyButton(body, () =>
+          answerText(content, labelOf, shown, this.t.sources, doc.baseURI),
+        ),
+      );
     }
     node.replaceChildren(...parts);
   }

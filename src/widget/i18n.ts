@@ -21,6 +21,9 @@ export interface Messages {
   /** Above the question field, when another model answered what is on screen; and its button. */
   withheld?: string;
   share?: string;
+  /** Under a finished answer; the button says the second one for a moment. */
+  copy?: string;
+  copied?: string;
   poweredBy: string;
   errorAuth: string;
   errorNetwork: string;
@@ -86,6 +89,8 @@ const en: Required<Messages> = {
   interrupted: "This answer was cut short.",
   withheld: "Another model answered your earlier questions. This one is not sent them.",
   share: "Send them too",
+  copy: "Copy",
+  copied: "Copied",
   poweredBy: "Answers from this site's pages, by murmur",
   errorAuth: "The key was refused. Check it in the AI settings.",
   errorNetwork: "No answer from the AI provider: key refused or network down.",
@@ -156,6 +161,8 @@ const fr: Messages = {
   interrupted: "Cette réponse a été interrompue.",
   withheld: "Un autre modèle a répondu à vos questions précédentes. Celui-ci ne les reçoit pas.",
   share: "Les envoyer aussi",
+  copy: "Copier",
+  copied: "Copié",
   poweredBy: "Réponses tirées des pages de ce site, par murmur",
   errorAuth: "La clé a été refusée. Vérifiez-la dans les réglages IA.",
   errorNetwork: "Pas de réponse du fournisseur d'IA : clé refusée ou réseau coupé.",

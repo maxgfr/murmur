@@ -143,6 +143,7 @@ header .icon-btn:focus-visible { outline-color: var(--accent-ink); }
 }
 .sources a:hover { background: var(--raised); }
 .sources .cite { margin: 0; }
+.msg.bot > .link-btn { margin-top: 10px; }
 .sources .where { min-width: 0; font-size: 14px; line-height: 1.35; }
 .sources .where span { color: var(--muted); }
 
