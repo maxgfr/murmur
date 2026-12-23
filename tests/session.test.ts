@@ -21,14 +21,14 @@ const finish = {
   },
 };
 
-function model(text: string) {
+function model(text: string, reason: "stop" | "length" = "stop") {
   return new MockLanguageModelV4({
     doStream: async () => ({
       stream: convertArrayToReadableStream([
         { type: "text-start", id: "t" },
         { type: "text-delta", id: "t", delta: text },
         { type: "text-end", id: "t" },
-        finish,
+        { ...finish, finishReason: { unified: reason, raw: reason } },
       ]),
     }),
   });
@@ -184,6 +184,13 @@ describe("ChatSession", () => {
       content: "12 euros [1].",
       interrupted: true,
     });
+  });
+
+  test("an answer that hit the model's length limit is not shown as whole", async () => {
+    const session = new ChatSession({ index, model: model("12 euros a", "length") });
+    const turn = await session.ask("plan price?", () => {}, new AbortController().signal);
+    expect(turn).toMatchObject({ content: "12 euros a", interrupted: true });
+    expect(new ChatSession({ index }).turns.at(-1)?.interrupted).toBe(true);
   });
 
   test("starts empty from a saved conversation it cannot read", () => {

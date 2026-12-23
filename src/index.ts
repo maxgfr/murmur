@@ -1,6 +1,7 @@
 export {
   type Answer,
   createMurmur,
+  type Finished,
   type Murmur,
   type MurmurOptions,
   searchQuery,

@@ -2,6 +2,8 @@ import { afterAll, expect, mock, test } from "bun:test";
 
 // A stand-in for Transformers.js: nothing is downloaded, and what the generator is asked is counted.
 let generations = 0;
+let words = 0;
+let heard = { token_callback_function: (_: bigint[]) => {} };
 let loaded: () => void = () => {};
 const loading = new Promise<void>((resolve) => {
   loaded = resolve;
@@ -12,11 +14,16 @@ mock.module("@huggingface/transformers", () => ({
     return Object.assign(
       async () => {
         generations++;
+        for (let i = 0; i < words; i++) heard.token_callback_function([1n]);
       },
       { tokenizer: {} },
     );
   },
-  TextStreamer: class {},
+  TextStreamer: class {
+    constructor(_: unknown, options: typeof heard) {
+      heard = options;
+    }
+  },
   InterruptableStoppingCriteria: class {
     interrupted = false;
     interrupt() {
@@ -61,4 +68,16 @@ test("Stop while the model downloads: the GPU never starts on that answer", asyn
   const next = await localModel({ spec }).doStream({ prompt: question });
   await parts(next.stream);
   expect(generations).toBe(1);
+});
+
+test("an answer as long as it may be says that it was cut", async () => {
+  loaded();
+  const reason = async () => {
+    const model = localModel({ spec, maxNewTokens: 3 });
+    return (await model.doGenerate({ prompt: question })).finishReason.unified;
+  };
+  words = 2;
+  expect(await reason()).toBe("stop");
+  words = 3;
+  expect(await reason()).toBe("length");
 });

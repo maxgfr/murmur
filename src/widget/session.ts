@@ -385,7 +385,8 @@ export class ChatSession {
       if (this.mode === "local") this.setLocal({ status: "ready" });
       turn.content = done.text;
       turn.cited = done.cited;
-      if (!signal.aborted) delete turn.interrupted;
+      // An answer the model could not end is not whole either: it says so, with "Try again".
+      if (!signal.aborted && !done.truncated) delete turn.interrupted;
     } catch (error) {
       if (signal.aborted) {
         turn.cited = [];

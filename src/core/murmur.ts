@@ -41,7 +41,14 @@ export interface Answer {
   /** The answer as it is written. */
   textStream: AsyncIterable<string>;
   /** The whole answer, and the passages it cites (by their number, from 1). */
-  done: Promise<{ text: string; cited: number[] }>;
+  done: Promise<Finished>;
+}
+
+export interface Finished {
+  text: string;
+  cited: number[];
+  /** Set when the model stopped before the end: its length limit, or a provider's filter. */
+  truncated?: boolean;
 }
 
 export interface Murmur {
@@ -134,9 +141,10 @@ export function createMurmur(options: MurmurOptions): Murmur {
       });
 
       let text = "";
-      let settle: (v: { text: string; cited: number[] }) => void = () => {};
+      let truncated = false;
+      let settle: (v: Finished) => void = () => {};
       let fail: (e: unknown) => void = () => {};
-      const done = new Promise<{ text: string; cited: number[] }>((res, rej) => {
+      const done = new Promise<Finished>((res, rej) => {
         settle = res;
         fail = rej;
       });
@@ -145,12 +153,15 @@ export function createMurmur(options: MurmurOptions): Murmur {
         try {
           for await (const part of result.stream) {
             if (part.type === "error") throw part.error;
+            if (part.type === "finish")
+              truncated = part.finishReason === "length" || part.finishReason === "content-filter";
             if (part.type !== "text-delta") continue;
             text += part.text;
             yield part.text;
           }
           text = dropUnknownCitations(cleanAnswer(text), passages.length);
-          settle({ text, cited: citedSources(text, passages.length) });
+          const cited = citedSources(text, passages.length);
+          settle(truncated ? { text, cited, truncated } : { text, cited });
         } catch (error) {
           fail(error);
           throw error;

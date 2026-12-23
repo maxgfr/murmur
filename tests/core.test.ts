@@ -108,6 +108,15 @@ describe("createMurmur", () => {
     expect(JSON.stringify(prompt)).not.toContain("says who?");
   });
 
+  test("says that an answer the model could not end is not whole", async () => {
+    for (const reason of ["length", "content-filter"] as const) {
+      const model = mockModel(["It costs"], reason);
+      const answer = await createMurmur({ index, model }).ask("pro");
+      for await (const _ of answer.textStream);
+      expect(await answer.done).toEqual({ text: "It costs", cited: [], truncated: true });
+    }
+  });
+
   test("surfaces a provider error", async () => {
     const model = new MockLanguageModelV4({
       doStream: async () => {

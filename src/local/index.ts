@@ -197,12 +197,13 @@ export function localModel(options: LocalModelOptions = {}): LanguageModelV4 {
     );
     // Stopped while the model was loading: the signal has already fired, so nothing would ever
     // interrupt the answer. The load itself goes on, for the next question.
-    if (call.abortSignal?.aborted) return { tokens: 0, interrupted: true };
+    if (call.abortSignal?.aborted) return { tokens: 0, reason: "other" } as const;
     const stop = new InterruptableStoppingCriteria();
     const criteria = new StoppingCriteriaList();
     criteria.push(stop);
     const onAbort = () => stop.interrupt();
     call.abortSignal?.addEventListener("abort", onAbort, { once: true });
+    const most = call.maxOutputTokens ?? options.maxNewTokens ?? 512;
     let tokens = 0;
     const streamer = new TextStreamer(generator.tokenizer as never, {
       skip_prompt: true,
@@ -218,7 +219,7 @@ export function localModel(options: LocalModelOptions = {}): LanguageModelV4 {
     });
     try {
       await generator(chatMessages(call.prompt), {
-        max_new_tokens: call.maxOutputTokens ?? options.maxNewTokens ?? 512,
+        max_new_tokens: most,
         do_sample: true,
         temperature: call.temperature ?? 0.1,
         top_k: 50,
@@ -230,7 +231,8 @@ export function localModel(options: LocalModelOptions = {}): LanguageModelV4 {
     } finally {
       call.abortSignal?.removeEventListener("abort", onAbort);
     }
-    return { tokens, interrupted: stop.interrupted };
+    const reason = stop.interrupted ? "other" : tokens >= most ? "length" : "stop";
+    return { tokens, reason } as const;
   }
 
   return {
@@ -240,12 +242,12 @@ export function localModel(options: LocalModelOptions = {}): LanguageModelV4 {
     supportedUrls: {},
     async doGenerate(call) {
       let text = "";
-      const { tokens, interrupted } = await run(call, (t) => {
+      const { tokens, reason } = await run(call, (t) => {
         text += t;
       });
       return {
         content: [{ type: "text", text }],
-        finishReason: { unified: interrupted ? "other" : "stop", raw: undefined },
+        finishReason: { unified: reason, raw: undefined },
         usage: usage(0, tokens),
         warnings: [],
       };
@@ -256,11 +258,11 @@ export function localModel(options: LocalModelOptions = {}): LanguageModelV4 {
           controller.enqueue({ type: "stream-start", warnings: [] });
           controller.enqueue({ type: "text-start", id: "0" });
           run(call, (delta) => controller.enqueue({ type: "text-delta", id: "0", delta })).then(
-            ({ tokens, interrupted }) => {
+            ({ tokens, reason }) => {
               controller.enqueue({ type: "text-end", id: "0" });
               controller.enqueue({
                 type: "finish",
-                finishReason: { unified: interrupted ? "other" : "stop", raw: undefined },
+                finishReason: { unified: reason, raw: undefined },
                 usage: usage(0, tokens),
               });
               controller.close();
