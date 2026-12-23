@@ -3,7 +3,7 @@
 
         <h2 id="quick-start">Quick start</h2>
         <p>Paste this line before <code>&lt;/body&gt;</code> on every page of your site:</p>
-        <pre tabindex="0"><code>&lt;script type="module" src="https://maxgfr.github.io/murmur/cdn/murmur.js"&gt;&lt;/script&gt;</code></pre>
+        <pre tabindex="0"><code>&lt;script type="module" src="https://murmur.maxgfr.fr/cdn/murmur.js"&gt;&lt;/script&gt;</code></pre>
         <p>A bubble appears in the bottom right corner. Without any option, it answers from the text of the page the visitor is reading, with a small AI model that runs in the visitor's browser (after they agree to a one-time 1.1 GB download); visitors can connect their own AI key instead from the AI settings. To answer from the whole site, build an index (see <a href="#index-your-site">Index your site</a>); for a hosted model with nothing to set up for visitors, use a proxy (see <a href="#ai-models-and-keys">AI models and keys</a>).</p>
         <p>The <a href="./#wire">configurator on the home page</a> writes the line for you.</p>
 
@@ -62,7 +62,7 @@
         </table>
         <h3 id="your-proxy">Your Worker holds the key</h3>
         <p>Deploy the <a href="https://github.com/maxgfr/murmur/tree/main/examples/cloudflare-worker">example Cloudflare Worker</a>. It keeps your key as a secret, forwards chat requests to any OpenAI-compatible API (OpenRouter, OpenAI, Groq, Mistral…), accepts only your site's origin, fixes the model and caps the length of each answer. Then:</p>
-        <pre tabindex="0"><code>&lt;script type="module" src="https://maxgfr.github.io/murmur/cdn/murmur.js"
+        <pre tabindex="0"><code>&lt;script type="module" src="https://murmur.maxgfr.fr/cdn/murmur.js"
   data-endpoint="https://murmur-proxy.you.workers.dev/v1" data-model="openai/gpt-5-mini"&gt;&lt;/script&gt;</code></pre>
         <p>Set a spending limit at your provider: anyone who can open your site can use your proxy.</p>
         <h3 id="in-the-browser">A model in the visitor's browser</h3>

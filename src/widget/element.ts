@@ -240,7 +240,7 @@ export class MurmurChat extends Base {
 
     const footer = el(doc, "footer");
     const by = el(doc, "a", {
-      href: "https://maxgfr.github.io/murmur/",
+      href: "https://murmur.maxgfr.fr/",
       target: "_blank",
       rel: "noopener",
     });

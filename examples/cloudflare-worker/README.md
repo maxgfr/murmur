@@ -20,7 +20,7 @@ Edit `wrangler.toml` first:
 Then embed murmur with:
 
 ```html
-<script type="module" src="https://maxgfr.github.io/murmur/cdn/murmur.js"
+<script type="module" src="https://murmur.maxgfr.fr/cdn/murmur.js"
   data-endpoint="https://murmur-proxy.<you>.workers.dev/v1" data-model="openai/gpt-5-mini"></script>
 ```
 

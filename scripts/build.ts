@@ -133,7 +133,7 @@ async function site() {
   // Dogfood: each language's widget answers from an index of that language's built pages.
   for (const lang of LANGS) {
     const dir = lang === DEFAULT_LANG ? "dist/site" : `dist/site/${lang}`;
-    const base = lang === DEFAULT_LANG ? "/murmur/" : `/murmur/${lang}/`;
+    const base = lang === DEFAULT_LANG ? "/" : `/${lang}/`;
     const files = ["index.html", "guide.html", "playground.html"].map((f) => `${dir}/${f}`);
     await $`bun src/cli.ts index ${files} --base ${base} --out ${dir}/murmur-index.json --exclude .no-index`;
   }

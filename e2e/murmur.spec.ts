@@ -14,7 +14,7 @@ test("proxy mode: answers with citations and no settings screen", async ({ page 
   await input.press("Enter");
   const log = widget.getByRole("log");
   await expect(log).toContainText("one script tag");
-  await expect(log.locator("a.cite").first()).toHaveAttribute("href", /\/murmur\/.*#/);
+  await expect(log.locator("a.cite").first()).toHaveAttribute("href", /^\/([\w-]+\.html)?#./);
   await expect(log.locator("ol.sources li")).toHaveCount(2);
   await expect(widget.getByRole("button", { name: "AI settings" })).toBeHidden();
 });
@@ -30,7 +30,7 @@ test("when the site's storage is full, a visitor's settings say they will not la
       throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
     };
   });
-  await page.goto("/murmur/");
+  await page.goto("/");
   const widget = page.locator("#handset murmur-chat");
   await page.getByRole("button", { name: "How do I add it to my site?" }).click();
   await expect(widget.locator(".consent")).toContainText("no WebGPU");
@@ -52,7 +52,7 @@ test("the in-browser model comes first, a visitor's key can replace it, then the
   await page.addInitScript(() =>
     Object.defineProperty(navigator, "gpu", { configurable: true, value: undefined }),
   );
-  await page.goto("/murmur/");
+  await page.goto("/");
   const widget = page.locator("#handset murmur-chat");
   await page.getByRole("button", { name: "How do I add it to my site?" }).click();
   await expect(widget.locator(".consent")).toContainText("no WebGPU");
@@ -105,7 +105,7 @@ test("the in-browser model comes first, a visitor's key can replace it, then the
 });
 
 test("configurator writes the snippet", async ({ page }) => {
-  await page.goto("/murmur/#wire");
+  await page.goto("/#wire");
   await page.getByLabel("Title").fill('Ask "Acme"');
   await page.getByRole("radio", { name: /My Worker holds the key/ }).check({ force: true });
   await page.getByLabel("Proxy URL").fill("https://proxy.example/v1");
@@ -116,17 +116,17 @@ test("configurator writes the snippet", async ({ page }) => {
 
 test("French pages are French, with their own index", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("murmur-site-lang", "fr"));
-  await page.goto("/murmur/fr/");
+  await page.goto("/fr/");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Votre site répond à ses visiteurs.",
   );
-  const index = await (await page.request.get("/murmur/fr/murmur-index.json")).json();
-  expect(index.docs[0].url).toBe("/murmur/fr/");
+  const index = await (await page.request.get("/fr/murmur-index.json")).json();
+  expect(index.docs[0].url).toBe("/fr/");
 });
 
 test("playground indexes pasted text", async ({ page }) => {
-  await page.goto("/murmur/playground.html");
+  await page.goto("/playground.html");
   await page.getByRole("button", { name: "Use a sample" }).click();
   await expect(page.locator("#stats")).toContainText("passages indexed");
   await expect(page.locator("#bench-handset murmur-chat")).toBeAttached();

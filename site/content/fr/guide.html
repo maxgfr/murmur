@@ -3,7 +3,7 @@
 
         <h2 id="demarrage-rapide">Démarrage rapide</h2>
         <p>Collez cette ligne avant <code>&lt;/body&gt;</code> sur chaque page de votre site :</p>
-        <pre tabindex="0"><code>&lt;script type="module" src="https://maxgfr.github.io/murmur/cdn/murmur.js"&gt;&lt;/script&gt;</code></pre>
+        <pre tabindex="0"><code>&lt;script type="module" src="https://murmur.maxgfr.fr/cdn/murmur.js"&gt;&lt;/script&gt;</code></pre>
         <p>Une bulle apparaît en bas à droite. Sans option, elle répond à partir du texte de la page que lit le visiteur, avec un petit modèle d'IA qui tourne dans son navigateur (après son accord pour un téléchargement unique de 1,1 Go) ; le visiteur peut brancher sa propre clé d'IA à la place depuis les réglages IA. Pour répondre à partir de tout le site, construisez un index (voir <a href="#indexer-votre-site">Indexer votre site</a>) ; pour un modèle hébergé sans rien à régler côté visiteur, passez par un proxy (voir <a href="#modeles-et-cles">Modèles d'IA et clés</a>).</p>
         <p>Le <a href="./#wire">configurateur de la page d'accueil</a> écrit la ligne pour vous.</p>
 
@@ -62,7 +62,7 @@
         </table>
         <h3 id="votre-proxy">Votre Worker garde la clé</h3>
         <p>Déployez le <a href="https://github.com/maxgfr/murmur/tree/main/examples/cloudflare-worker">Worker Cloudflare d'exemple</a>. Il garde votre clé en secret, transmet les requêtes de chat à n'importe quelle API compatible OpenAI (OpenRouter, OpenAI, Groq, Mistral…), n'accepte que l'origine de votre site, fixe le modèle et plafonne la longueur de chaque réponse. Ensuite :</p>
-        <pre tabindex="0"><code>&lt;script type="module" src="https://maxgfr.github.io/murmur/cdn/murmur.js"
+        <pre tabindex="0"><code>&lt;script type="module" src="https://murmur.maxgfr.fr/cdn/murmur.js"
   data-endpoint="https://murmur-proxy.vous.workers.dev/v1" data-model="openai/gpt-5-mini"&gt;&lt;/script&gt;</code></pre>
         <p>Fixez une limite de dépenses chez votre fournisseur : quiconque peut ouvrir votre site peut utiliser votre proxy.</p>
         <h3 id="dans-le-navigateur">Un modèle dans le navigateur du visiteur</h3>

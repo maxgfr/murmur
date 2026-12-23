@@ -112,7 +112,7 @@ test.describe("model in the browser", () => {
   }) => {
     await webgpu(page, false);
     await page.route(/models\.dev|openrouter\.ai/, (r) => r.abort());
-    await page.goto("/murmur/");
+    await page.goto("/");
     const widget = page.locator("#handset murmur-chat");
     await widget.getByRole("button", { name: "AI settings" }).click();
     await expect(widget.getByLabel("API key")).toBeAttached();
@@ -122,7 +122,7 @@ test.describe("model in the browser", () => {
   });
 
   test("the configurator writes the mode and the preload", async ({ page }) => {
-    await page.goto("/murmur/#wire");
+    await page.goto("/#wire");
     const snippet = page.locator("#wire-snippet");
     await page.getByRole("radio", { name: /In the browser/ }).check({ force: true });
     await expect(snippet).toContainText('data-mode="local"');

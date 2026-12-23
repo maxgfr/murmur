@@ -175,7 +175,7 @@ test.describe("on a phone", () => {
   test("the wide tables of the guide scroll with the keyboard", async ({ page }) => {
     // Both languages, without the redirect to the browser's.
     await page.addInitScript(() => localStorage.setItem("murmur-site-lang", "stay"));
-    for (const path of ["/murmur/guide.html", "/murmur/fr/guide.html"]) {
+    for (const path of ["/guide.html", "/fr/guide.html"]) {
       await page.goto(path);
       const { violations } = await new AxeBuilder({ page })
         .withRules(["scrollable-region-focusable"])
@@ -185,7 +185,7 @@ test.describe("on a phone", () => {
   });
 
   test("the text to paste in the playground does not make iOS zoom", async ({ page }) => {
-    await page.goto("/murmur/playground.html");
+    await page.goto("/playground.html");
     const size = await page.locator("#paste").evaluate((el) => getComputedStyle(el).fontSize);
     expect(Number.parseFloat(size)).toBeGreaterThanOrEqual(16);
   });
@@ -193,10 +193,10 @@ test.describe("on a phone", () => {
 
 test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
   for (const path of [
-    "/murmur/",
-    "/murmur/fr/",
-    "/murmur/guide.html",
-    "/murmur/playground.html",
+    "/",
+    "/fr/",
+    "/guide.html",
+    "/playground.html",
     "/page.html",
   ]) {
     test(path, async ({ page }) => {

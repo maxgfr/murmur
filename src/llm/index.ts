@@ -26,7 +26,7 @@ export interface LlmConfig {
 }
 
 /** Where the catalog falls back to when models.dev or OpenRouter cannot be reached. */
-export const DEFAULT_CATALOG_URL = "https://maxgfr.github.io/murmur/cdn/models.json";
+export const DEFAULT_CATALOG_URL = "https://murmur.maxgfr.fr/cdn/models.json";
 
 /** Settings calling the owner's proxy, or null when there is no (valid) proxy. */
 export function proxySettings(config: LlmConfig): LlmSettings | null {

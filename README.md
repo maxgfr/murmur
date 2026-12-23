@@ -1,16 +1,16 @@
 # murmur
 
-**[Site & live demo](https://maxgfr.github.io/murmur/)** · **[Guide](https://maxgfr.github.io/murmur/guide.html)** · **[Playground](https://maxgfr.github.io/murmur/playground.html)** · [npm](https://www.npmjs.com/package/murmur-rag)
+**[Site & live demo](https://murmur.maxgfr.fr/)** · **[Guide](https://murmur.maxgfr.fr/guide.html)** · **[Playground](https://murmur.maxgfr.fr/playground.html)** · [npm](https://www.npmjs.com/package/murmur-rag)
 
 An AI chat bubble for any website that answers from the site's own pages, cites them and links to the right heading. One script tag, no backend, the model you pick through [llm-connect](https://github.com/maxgfr/llm-models/tree/main/packages/llm-connect). Works on GitHub Pages.
 
 ```html
-<script type="module" src="https://maxgfr.github.io/murmur/cdn/murmur.js"></script>
+<script type="module" src="https://murmur.maxgfr.fr/cdn/murmur.js"></script>
 ```
 
 ## The widget
 
-Paste the line before `</body>`. Without options, the bubble answers from the page the visitor is on, with a small model running in the visitor's browser (after they agree to a one-time 1.1 GB download); visitors can connect their own AI key instead from the AI settings. The [configurator](https://maxgfr.github.io/murmur/#wire) writes the line for you.
+Paste the line before `</body>`. Without options, the bubble answers from the page the visitor is on, with a small model running in the visitor's browser (after they agree to a one-time 1.1 GB download); visitors can connect their own AI key instead from the AI settings. The [configurator](https://murmur.maxgfr.fr/#wire) writes the line for you.
 
 | Attribute                                                        |                                                                                                                               |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -99,7 +99,7 @@ No server, no analytics. The question and the matching passages go to the AI pro
 
 ```bash
 bun install
-bun run dev        # build, then serve on http://localhost:4317/murmur/
+bun run dev        # build, then serve on http://localhost:4317/
 bun run test       # unit tests
 bun run test:e2e   # Playwright against a fake OpenAI-compatible endpoint, axe WCAG 2.2 AA scans
 bun run test:package  # packs, installs and checks the CLI, Node imports and types

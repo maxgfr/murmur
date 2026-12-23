@@ -47,10 +47,13 @@ export function optionsFromDataset(data: DOMStringMap, base: string): WidgetOpti
   return o;
 }
 
+/** Where the script was first published: it redirects here, so its tag does not name `self`. */
+const FIRST_ADDRESS = "https://maxgfr.github.io/murmur/cdn/murmur.js";
+
 function start(): void {
   const self = import.meta.url;
   const tag = [...document.querySelectorAll<HTMLScriptElement>("script[src]")].find(
-    (s) => s.src === self && !s.dataset.murmurReady,
+    (s) => (s.src === self || s.src === FIRST_ADDRESS) && !s.dataset.murmurReady,
   );
   if (tag) tag.dataset.murmurReady = "true";
   const options = optionsFromDataset(tag?.dataset ?? {}, location.href);

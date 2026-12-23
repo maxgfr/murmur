@@ -1,10 +1,10 @@
-// Production checks: the pages on maxgfr.github.io and the script they publish, embedded on
+// Production checks: the pages on murmur.maxgfr.fr and the script they publish, embedded on
 // another origin. The fake OpenAI-compatible endpoint and the host pages come from the local
 // dev server (playwright.live.config.ts); everything murmur itself comes from GitHub Pages.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-const SITE = "https://maxgfr.github.io/murmur/";
+const SITE = "https://murmur.maxgfr.fr/";
 
 async function noCatalogApis(page: Page) {
   await page.route(/models\.dev|openrouter\.ai/, (r) => r.abort());
@@ -57,7 +57,7 @@ test.describe("the published site", () => {
       expect(index.chunks.length).toBeGreaterThan(10);
       const pages = new Map<string, string>();
       for (const doc of index.docs) {
-        pages.set(doc.url, await (await request.get(`https://maxgfr.github.io${doc.url}`)).text());
+        pages.set(doc.url, await (await request.get(new URL(doc.url, SITE).href)).text());
       }
       for (const c of index.chunks) {
         if (!c.anchor) continue;
@@ -80,7 +80,7 @@ test.describe("the published site", () => {
     await page.goto(`${SITE}#wire`);
     await page.getByRole("radio", { name: /In the browser/ }).check({ force: true });
     await expect(page.locator("#wire-snippet")).toContainText(
-      'src="https://maxgfr.github.io/murmur/cdn/murmur.js"',
+      'src="https://murmur.maxgfr.fr/cdn/murmur.js"',
     );
     await expect(page.locator("#wire-snippet")).toContainText('data-mode="local"');
   });
@@ -125,7 +125,7 @@ test.describe("the published script, on another origin", () => {
       }),
     );
     page.on("response", (r) => {
-      if (r.url().startsWith("https://maxgfr.github.io/murmur/cdn/"))
+      if (r.url().startsWith("https://murmur.maxgfr.fr/cdn/"))
         pages.push(`${r.status()} ${r.url()}`);
     });
     await page.route(/huggingface\.co|hf\.co/, (r) => r.abort());

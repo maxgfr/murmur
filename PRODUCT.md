@@ -37,7 +37,7 @@ Sibling of `maxgfr/ephemeral` (a one-line widget for static sites, P2P presence)
 
 ## Operating Context
 
-- Owner flow: open the configurator on maxgfr.github.io/murmur, choose provider/model or a proxy URL, texts, position, accent; copy the snippet; optionally run `npx murmur-rag index ./dist` in the build to ship `murmur-index.json`. Without an index, the widget indexes the page it is on.
+- Owner flow: open the configurator on murmur.maxgfr.fr, choose provider/model or a proxy URL, texts, position, accent; copy the snippet; optionally run `npx murmur-rag index ./dist` in the build to ship `murmur-index.json`. Without an index, the widget indexes the page it is on.
 - Visitor flow: open the bubble, ask, read a streamed answer with numbered citations. In BYOK mode, the first question opens a settings view (provider, model, key, connection test).
 - Testing flow: the playground lets anyone paste text or Markdown/HTML, index it in the browser and chat with it, with their own key or a local Ollama.
 
@@ -52,7 +52,7 @@ Sibling of `maxgfr/ephemeral` (a one-line widget for static sites, P2P presence)
 ## Brand Commitments
 
 - Name: murmur. npm package: `murmur-rag` (`murmur` is taken on npm).
-- Author: maxgfr; MIT licence; part of the maxgfr.github.io family of tools.
+- Author: maxgfr; MIT licence; part of the maxgfr.fr family of tools.
 
 ## Evidence on Hand
 

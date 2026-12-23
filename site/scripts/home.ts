@@ -8,7 +8,7 @@ import {
 import { switchboard } from "./board";
 import { lang, rememberLanguageChoice, root, t, wireCopyButtons } from "./common";
 
-const CDN = "https://maxgfr.github.io/murmur/cdn/murmur.js";
+const CDN = "https://murmur.maxgfr.fr/cdn/murmur.js";
 const RECOMMENDED = ["openai", "anthropic", "google", "mistral", "openrouter", "groq"];
 
 wireCopyButtons();

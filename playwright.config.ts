@@ -9,7 +9,7 @@ export default defineConfig({
   webServer: {
     command: "bun scripts/serve.ts",
     env: { PORT: "4317" },
-    url: "http://localhost:4317/murmur/",
+    url: "http://localhost:4317/",
     reuseExistingServer: !process.env.CI,
   },
 });
