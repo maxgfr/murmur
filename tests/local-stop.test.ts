@@ -1,9 +1,12 @@
 import { afterAll, expect, mock, test } from "bun:test";
+import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
+import { installBrowserGlobals } from "./stubs";
 
 // A stand-in for Transformers.js: nothing is downloaded, and what the generator is asked is counted.
 let generations = 0;
 let words = 0;
-let heard = { token_callback_function: (_: bigint[]) => {} };
+let says = "";
+let heard = { token_callback_function: (_: bigint[]) => {}, callback_function: (_: string) => {} };
 let loaded: () => void = () => {};
 const loading = new Promise<void>((resolve) => {
   loaded = resolve;
@@ -15,6 +18,7 @@ mock.module("@huggingface/transformers", () => ({
       async () => {
         generations++;
         for (let i = 0; i < words; i++) heard.token_callback_function([1n]);
+        if (says) heard.callback_function(says);
       },
       { tokenizer: {} },
     );
@@ -36,6 +40,7 @@ mock.module("@huggingface/transformers", () => ({
 }));
 
 const { localModel } = await import("../src/local/index");
+const { ChatSession } = await import("../src/widget/session");
 const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 Object.defineProperty(globalThis, "navigator", {
   configurable: true,
@@ -80,4 +85,24 @@ test("an answer as long as it may be says that it was cut", async () => {
   expect(await reason()).toBe("stop");
   words = 3;
   expect(await reason()).toBe("length");
+});
+
+test("what was asked on the device stays there when a hosted model takes over", async () => {
+  installBrowserGlobals();
+  loaded();
+  says = "Perhaps.";
+  const signal = new AbortController().signal;
+  const retriever = { search: async () => [] };
+  const onDevice = new ChatSession({ retriever, local: spec });
+  expect((await onDevice.ask("am I ill?", () => {}, signal)).content).toBe("Perhaps.");
+  says = "";
+
+  const hosted = new MockLanguageModelV4({
+    doStream: async () => ({ stream: convertArrayToReadableStream([]) }),
+  });
+  const session = new ChatSession({ retriever, model: hosted });
+  expect(session.turns).toHaveLength(2);
+  await session.ask("opening hours?", () => {}, signal);
+  expect(JSON.stringify(hosted.doStreamCalls[0]?.prompt)).toContain("opening hours?");
+  expect(JSON.stringify(hosted.doStreamCalls[0]?.prompt)).not.toMatch(/ill\?|Perhaps/);
 });

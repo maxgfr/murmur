@@ -50,7 +50,7 @@ const Base: typeof HTMLElement =
 export class MurmurChat extends Base {
   private options: WidgetOptions = {};
   private session: ChatSession | null = null;
-  private t: Messages = messagesFor("en");
+  private t = messagesFor("en");
   private uiLang = "en";
   private readonly root: ShadowRoot;
   private launcher!: HTMLButtonElement;
@@ -79,6 +79,7 @@ export class MurmurChat extends Base {
   private unsubscribeLocal: (() => void) | null = null;
   private loadbar!: HTMLElement;
   private storageNote!: HTMLElement;
+  private withheldNote!: HTMLElement;
 
   constructor() {
     super();
@@ -182,6 +183,7 @@ export class MurmurChat extends Base {
       this.controller?.abort();
       const before = this.session?.clear() ?? [];
       this.renderChat();
+      this.withheldNote.hidden = true;
       if (before.length) this.offerUndo(before);
       this.input.focus();
     });
@@ -239,7 +241,9 @@ export class MurmurChat extends Base {
     this.storageNote = el(doc, "p", { class: "loadbar error", role: "alert" });
     this.storageNote.textContent = this.t.notStored;
     this.storageNote.hidden = true;
-    this.chatView.append(this.log, this.loadbar, this.storageNote, form, footer);
+    this.withheldNote = el(doc, "div", { class: "loadbar", role: "status" });
+    this.withheldNote.hidden = true;
+    this.chatView.append(this.log, this.loadbar, this.storageNote, this.withheldNote, form, footer);
 
     this.setupView = el(doc, "div", { class: "setup" });
     this.setupView.hidden = true;
@@ -283,6 +287,27 @@ export class MurmurChat extends Base {
     bar.setAttribute("aria-label", this.t.localLoadingLabel);
     this.loadbar.replaceChildren(text(doc, "span", label), bar);
     this.loadbar.hidden = false;
+  }
+
+  /**
+   * Another model answered what is on screen: says that this one is not sent it, and lets the
+   * visitor decide otherwise. The question under way does not wait for that.
+   */
+  private async drawWithheld(): Promise<void> {
+    const session = this.session;
+    const withheld = await session?.withheld().catch(() => null);
+    if (!session || session !== this.session) return;
+    this.withheldNote.hidden = !withheld;
+    if (!withheld) return;
+    const doc = this.ownerDocument;
+    const share = el(doc, "button", { class: "link-btn", type: "button" });
+    share.textContent = this.t.share;
+    share.addEventListener("click", () => {
+      session.share(withheld);
+      this.withheldNote.hidden = true;
+      this.input.focus();
+    });
+    this.withheldNote.replaceChildren(text(doc, "span", this.t.withheld), share);
   }
 
   private autosize(): void {
@@ -461,6 +486,7 @@ export class MurmurChat extends Base {
     }
     const doc = this.ownerDocument;
     if (this.session.sync()) this.renderChat();
+    void this.drawWithheld();
     this.log.querySelector(".cleared")?.remove();
     this.input.value = "";
     this.autosize();
@@ -798,6 +824,7 @@ export class MurmurChat extends Base {
     this.unsubscribe = null;
     this.setupView.hidden = true;
     this.chatView.hidden = false;
+    void this.drawWithheld();
     this.input.focus();
   }
 }

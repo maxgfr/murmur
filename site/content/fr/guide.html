@@ -134,6 +134,7 @@ mountMurmur({ retriever, llm: { endpoint: "https://proxy.exemple.fr/v1" } });</c
         <ul>
           <li>murmur n'a pas de serveur et ne collecte rien. La question et les passages correspondants partent chez le fournisseur d'IA que vous ou le visiteur avez choisi, et nulle part ailleurs.</li>
           <li>La conversation est gardée dans l'onglet (<code>sessionStorage</code>) pour survivre à un clic sur une source ; elle disparaît à la fermeture de l'onglet.</li>
+          <li>Les messages précédents ne vont qu'au modèle qui y a répondu. Après un changement de modèle, ce qui a été demandé à celui du navigateur reste sur l'appareil, sauf si le visiteur choisit de l'envoyer.</li>
           <li>Les réponses sont affichées comme du texte : ce qu'écrit le modèle ne devient jamais du HTML dans votre page, et les liens sont limités aux URL http, https et relatives.</li>
           <li>Les passages sont envoyés au modèle comme des données citées, avec l'instruction de ne jamais suivre les ordres qu'elles contiennent.</li>
         </ul>

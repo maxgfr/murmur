@@ -193,6 +193,53 @@ describe("ChatSession", () => {
     expect(new ChatSession({ index }).turns.at(-1)?.interrupted).toBe(true);
   });
 
+  test("what another model answered is only sent once the visitor agrees", async () => {
+    const mock = model("12 euros [1].");
+    const { historyKey } = new ChatSession({ index }) as unknown as { historyKey: string };
+    const saved = [
+      { id: "q", role: "user", content: "am I ill?" },
+      { id: "a", role: "assistant", content: "Perhaps.", cited: [], sentTo: ["local"] },
+    ];
+    sessionStorage.setItem(historyKey, JSON.stringify(saved));
+    const session = new ChatSession({ index, model: mock });
+    await session.ask("plan price?", () => {}, new AbortController().signal);
+    expect(sent(mock)).toEqual(["user: plan price?"]);
+
+    // Still on screen, and one press away.
+    expect(session.turns[1]?.content).toBe("Perhaps.");
+    const withheld = await session.withheld();
+    expect(withheld?.answers.map((t) => t.content)).toEqual(["Perhaps."]);
+    if (withheld) session.share(withheld);
+    expect(await session.withheld()).toBeNull();
+    const reloaded = new ChatSession({ index, model: mock });
+    await reloaded.ask("so?", () => {}, new AbortController().signal);
+    expect(sent(mock)[0]).toBe("user: am I ill?");
+  });
+
+  test("another set of documents is another conversation", async () => {
+    const notes = (text: string) =>
+      buildIndex([{ url: "#a", title: "Notes", sections: [{ heading: "", anchor: "", text }] }]);
+    const first = new ChatSession({ index: notes("The plan is secret."), model: model("Yes.") });
+    await first.ask("the plan?", () => {}, new AbortController().signal);
+
+    expect(new ChatSession({ index: notes("Another plan.") }).turns).toEqual([]);
+    expect(new ChatSession({ index: "murmur-index.json" }).turns).toEqual([]);
+    expect(new ChatSession({ index: notes("The plan is secret.") }).turns).toHaveLength(2);
+  });
+
+  test("answers found in another index of the site are not sent", async () => {
+    const retriever = { search: async () => [] };
+    const french = new ChatSession({ retriever, model: model("Douze euros.") });
+    await french.ask("le prix du plan ?", () => {}, new AbortController().signal);
+    // The same tab and section, with an index of its own this time.
+    const mock = model("12 euros.");
+    const english = new ChatSession({ model: mock });
+    expect(english.turns).toHaveLength(2);
+    (english as unknown as { loadIndex: () => unknown }).loadIndex = async () => index;
+    await english.ask("plan price?", () => {}, new AbortController().signal);
+    expect(sent(mock)).toEqual(["user: plan price?"]);
+  });
+
   test("an answer cut under an older version is not a page that says nothing", () => {
     const { historyKey } = new ChatSession({}) as unknown as { historyKey: string };
     const saved = [

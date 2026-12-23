@@ -93,7 +93,7 @@ Any object with `search(query)` returning passages replaces BM25 (embeddings, a 
 
 ## Privacy
 
-No server, no analytics. The question and the matching passages go to the AI provider chosen by you or the visitor, nowhere else. The conversation stays in the tab (`sessionStorage`).
+No server, no analytics. The question and the matching passages go to the AI provider chosen by you or the visitor, nowhere else. The conversation stays in the tab (`sessionStorage`), and earlier messages go only to the model that answered them: after a change of model, the visitor decides whether the new one gets them.
 
 ## Development
 

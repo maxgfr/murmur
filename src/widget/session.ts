@@ -57,6 +57,10 @@ export interface WidgetOptions {
 export interface ChatTurn extends Turn {
   /** Tells turns apart when two pages of one tab hold the same conversation. */
   id?: string;
+  /** What the answer was found in (see `sourceOf`). */
+  about?: string;
+  /** Who was sent the exchange: whoever answered it, and whoever the visitor agreed to. */
+  sentTo?: string[];
   passages?: Pick<Passage, "url" | "anchor" | "title" | "heading">[];
   cited?: number[];
   error?: string;
@@ -75,13 +79,25 @@ export interface LocalState {
 
 type Mode = "custom" | "local" | "proxy" | "visitor";
 
+/** What a model in the page is called in `ChatTurn.sentTo`: nothing left the device. */
+const DEVICE = "local";
+
+/** Earlier exchanges the current model is not sent, because another one answered them. */
+export interface Withheld {
+  to: string;
+  answers: ChatTurn[];
+}
+
 /** Passages are cut down for a model running in the page: a long prompt is slow to read there. */
 const LOCAL_SEARCH = { limit: 4, budgetTokens: 1500 };
 
 /** Everything the widget does except drawing: index, model settings, history. */
 export class ChatSession {
   turns: ChatTurn[] = [];
-  private engine: Promise<Murmur> | null = null;
+  private engine: { mode: Mode; murmur: Promise<Murmur> } | null = null;
+  /** The settings the question under way is asked with. */
+  private asking: LlmSettings | null = null;
+  private readonly about: string;
   private storePromise: Promise<LlmSettingsStore> | null = null;
   private pageSettings: LlmSettings | null = null;
   // Choices localStorage refused (blocked, or full because another site on the same origin
@@ -96,7 +112,11 @@ export class ChatSession {
 
   constructor(readonly options: WidgetOptions) {
     this.key = options.storageKey ?? "murmur";
-    this.historyKey = `${options.storageKey ?? "murmur"}-chat:${location.pathname.split("/")[1] ?? ""}`;
+    this.about = sourceOf(options);
+    this.historyKey = `${this.key}-chat:${location.pathname.split("/")[1] ?? ""}`;
+    // An index given as an object is a set of documents of its own (pasted notes, one product):
+    // its questions are not those asked about the site, or about the documents before.
+    if (this.about.startsWith("data:")) this.historyKey += `:${this.about.slice(5)}`;
     try {
       this.saved = sessionStorage.getItem(this.historyKey);
     } catch {
@@ -277,15 +297,57 @@ export class ChatSession {
   /**
    * The questions that got an answer, with it. An answer that failed, or was stopped before its
    * first word, goes with its question: providers refuse an empty message, and a question
-   * without its answer would be answered again.
+   * without its answer would be answered again. Answers found in other documents stay out too.
    */
-  private history(): Turn[] {
-    return this.turns.flatMap((answer, i) => {
-      const question = this.turns[i - 1];
+  private answered(turns: ChatTurn[]): { question: ChatTurn; answer: ChatTurn }[] {
+    return turns.flatMap((answer, i) => {
+      const question = turns[i - 1];
       if (answer.role !== "assistant" || question?.role !== "user") return [];
       if (answer.error || !answer.content.trim()) return [];
-      return [question, answer].map(({ role, content }) => ({ role, content }));
+      if (answer.about !== undefined && answer.about !== this.about) return [];
+      return [{ question, answer }];
     });
+  }
+
+  /**
+   * What of a conversation goes with a question: everything when the model runs on the device;
+   * else only what this recipient was already sent, or the visitor agreed to send.
+   */
+  private history(turns: ChatTurn[], to: string): Turn[] {
+    return this.answered(turns)
+      .filter(({ answer }) => to === DEVICE || answer.sentTo?.includes(to))
+      .flatMap(({ question, answer }) =>
+        [question, answer].map(({ role, content }) => ({ role, content })),
+      );
+  }
+
+  /** Who a question goes to now: the owner's model, the device, a server or a provider. */
+  private recipient(mode: Mode, settings: LlmSettings | null): string {
+    if (mode === "custom") return "custom";
+    if (mode === "local") return DEVICE;
+    return settings?.customEndpoint || settings?.providerId || settings?.providerApi || "provider";
+  }
+
+  /** Earlier exchanges kept from the current model, or null when it has them all. */
+  async withheld(): Promise<Withheld | null> {
+    const mode = this.mode;
+    // Nothing to load, and nobody to name, while there is nothing to say.
+    if (mode === "local" || !this.answered(this.turns).length) return null;
+    const settings = await this.settings();
+    if (!settings && mode !== "custom") return null;
+    const to = this.recipient(mode, settings);
+    const answers = this.answered(this.turns)
+      .map(({ answer }) => answer)
+      .filter(({ sentTo }) => sentTo && !sentTo.includes(to));
+    return answers.length ? { to, answers } : null;
+  }
+
+  /** The visitor agrees that these exchanges go to that model too, with the next question. */
+  share({ to, answers }: Withheld): void {
+    const agreed = new Set(answers.map(({ id }) => id));
+    for (const turn of this.turns)
+      if (turn.id && agreed.has(turn.id)) turn.sentTo = [...(turn.sentTo ?? []), to];
+    this.persist();
   }
 
   /** The visitor's settings form, created on first use. */
@@ -343,14 +405,14 @@ export class ChatSession {
     return indexDocument(document, location.pathname + location.search);
   }
 
-  private createEngine(): Promise<Murmur> {
+  private createEngine(mode: Mode): Promise<Murmur> {
     return (async () => {
       const [{ createMurmur }, retriever] = await Promise.all([
         import("../core/murmur"),
         this.options.retriever ??
           import("../rag/retriever").then(async (r) => r.bm25Retriever(await this.loadIndex())),
       ]);
-      const local = this.mode === "local";
+      const local = mode === "local";
       const model =
         this.options.model ??
         (local
@@ -362,10 +424,10 @@ export class ChatSession {
               });
             }
           : async () => {
-              const settings = await this.settings();
-              if (!settings) throw new SetupNeeded();
+              // Not read again here: the history was chosen for these settings.
+              if (!this.asking) throw new SetupNeeded();
               const { loadModel } = await import("../llm/index");
-              return loadModel(settings);
+              return loadModel(this.asking);
             });
       const opts: Parameters<typeof createMurmur>[0] = {
         retriever,
@@ -385,20 +447,33 @@ export class ChatSession {
     signal: AbortSignal,
   ): Promise<ChatTurn> {
     this.sync();
-    const history = this.history();
+    const before = [...this.turns];
     this.turns.push({ id: newId(), role: "user", content: question });
-    const turn: ChatTurn = { id: newId(), role: "assistant", content: "", interrupted: true };
+    const turn: ChatTurn = {
+      id: newId(),
+      role: "assistant",
+      content: "",
+      interrupted: true,
+      about: this.about,
+    };
     this.turns.push(turn);
     // Saved now too: a reload or a click on a source mid-answer keeps the question.
     this.persist();
     try {
+      const mode = this.mode;
+      const settings = await this.settings();
+      if (!settings && (mode === "proxy" || mode === "visitor")) throw new SetupNeeded();
+      const to = this.recipient(mode, settings);
+      const history = this.history(before, to);
+      turn.sentTo = [to];
       // Shows the load bar from the start, and shares the load with any preload under way.
-      if (this.mode === "local") void this.warmUp();
-      this.engine ??= this.createEngine();
-      const engine = await this.engine.catch((error: unknown) => {
+      if (mode === "local") void this.warmUp();
+      if (this.engine?.mode !== mode) this.engine = { mode, murmur: this.createEngine(mode) };
+      const engine = await this.engine.murmur.catch((error: unknown) => {
         this.engine = null;
         throw error;
       });
+      this.asking = settings;
       const answer = await engine.ask(question, { history, signal });
       turn.passages = answer.passages.map(({ url, anchor, title, heading }) => ({
         url,
@@ -411,7 +486,7 @@ export class ChatSession {
         onText(turn.content, turn);
       }
       const done = await answer.done;
-      if (this.mode === "local") this.setLocal({ status: "ready" });
+      if (mode === "local") this.setLocal({ status: "ready" });
       turn.content = done.text;
       turn.cited = done.cited;
       // An answer the model could not end is not whole either: it says so, with "Try again".
@@ -447,6 +522,31 @@ export class ChatSession {
       return `unknown|${error instanceof Error ? error.message : String(error)}`;
     }
   }
+}
+
+/**
+ * What a widget answers from: the page it is on, an index (its address, or its content when the
+ * page hands it over), or the owner's own search.
+ */
+function sourceOf({ index, retriever }: WidgetOptions): string {
+  if (retriever) return "retriever";
+  if (!index) return "page";
+  if (typeof index !== "string") {
+    // Not `generatedAt`: the same documents indexed again are the same documents.
+    return `data:${digest(JSON.stringify([index.docs, index.chunks]))}`;
+  }
+  try {
+    return new URL(index, location.href).href;
+  } catch {
+    return index;
+  }
+}
+
+/** A short name for a text (FNV-1a), to tell two of them apart; not a secret. */
+function digest(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return `${(hash >>> 0).toString(36)}-${text.length.toString(36)}`;
 }
 
 /** Turns kept in the tab. */
