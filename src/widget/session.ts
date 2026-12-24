@@ -524,7 +524,12 @@ export class ChatSession {
     } finally {
       this.persist();
     }
-    const answered = !turn.error && !signal.aborted && turn.content.trim();
+    const answered =
+      !turn.error &&
+      !signal.aborted &&
+      turn.content.trim() &&
+      // Cut again, and sooner: what was there says more.
+      (!turn.interrupted || turn.content.length >= (again?.content.length ?? 0));
     if (again && (answered || !again.content.trim())) {
       this.turns = this.turns.map((old) => (old === again ? turn : old));
       this.persist();

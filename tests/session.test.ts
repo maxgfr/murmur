@@ -229,6 +229,18 @@ describe("ChatSession", () => {
     ]);
   });
 
+  test("a second try cut sooner than the first does not take its place", async () => {
+    const ask = (session: ChatSession, again?: ChatTurn) =>
+      session.ask("plan price?", () => {}, new AbortController().signal, again);
+    await ask(new ChatSession({ index, model: model("12 euros a mon", "length") }));
+    const shorter = new ChatSession({ index, model: model("12", "length") });
+    await ask(shorter, shorter.turns[1]);
+    expect(new ChatSession({ index }).turns[1]?.content).toBe("12 euros a mon");
+    const longer = new ChatSession({ index, model: model("12 euros a month, or", "length") });
+    await ask(longer, longer.turns[1]);
+    expect(new ChatSession({ index }).turns[1]?.content).toBe("12 euros a month, or");
+  });
+
   test("what another model answered is only sent once the visitor agrees", async () => {
     const mock = model("12 euros [1].");
     const { historyKey } = new ChatSession({ index }) as unknown as { historyKey: string };
