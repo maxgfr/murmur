@@ -92,9 +92,11 @@ export function extractSections(
   let cur: Section = { heading: "", anchor: "", text: "" };
   const slugs = new Map<string, number>();
 
-  const walk = (node: Node) => {
+  // Lines count inside <pre>: two commands on one line are another command.
+  const walk = (node: Node, pre = false) => {
     if (node.nodeType === 3) {
-      cur.text += (node.textContent ?? "").replace(/\s+/g, " ");
+      const text = node.textContent ?? "";
+      cur.text += pre ? text : text.replace(/\s+/g, " ");
       return;
     }
     if (node.nodeType !== 1) return;
@@ -122,7 +124,7 @@ export function extractSections(
     const block = BLOCK.test(tag);
     if (block) cur.text += "\n\n";
     if (tag === "LI") cur.text += "- ";
-    for (const child of Array.from(el.childNodes)) walk(child);
+    for (const child of Array.from(el.childNodes)) walk(child, pre || tag === "PRE");
     if (block) cur.text += "\n\n";
   };
 

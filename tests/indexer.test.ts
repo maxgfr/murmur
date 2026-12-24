@@ -152,6 +152,15 @@ describe("extractSections edge cases", () => {
         .sections,
     ).toEqual([]);
   });
+  test("the lines of a code block stay lines", () => {
+    const html = `<main><p>Then
+      run:</p><pre><code><span>npm install</span>
+<span>npm run build</span>
+</code></pre></main>`;
+    expect(extractSections(parseHtml(html)).sections[0]?.text).toBe(
+      "Then run:\n\nnpm install\nnpm run build",
+    );
+  });
   test("table cells are kept apart", () => {
     const html =
       "<main><h2>Options</h2><table><tr><th>Option</th><th>Effect</th></tr><tr><td><code>--out</code></td><td>Where to write</td></tr></table></main>";
