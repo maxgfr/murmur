@@ -30,7 +30,6 @@ test.describe("the published site", () => {
   ]) {
     test(`${path || "home"} loads cleanly and passes axe`, async ({ page }) => {
       await noCatalogApis(page);
-      await page.addInitScript(() => localStorage.setItem("murmur-site-lang", "stay"));
       const errors = collectErrors(page);
       const res = await page.goto(SITE + path);
       expect(res?.status()).toBe(200);
@@ -69,14 +68,12 @@ test.describe("the published site", () => {
 
   test("the home switchboard is wired to the index", async ({ page }) => {
     await noCatalogApis(page);
-    await page.addInitScript(() => localStorage.setItem("murmur-site-lang", "stay"));
     await page.goto(SITE);
     await expect(page.locator("#jackfield .socket a, #jackfield a.socket").first()).toBeAttached();
     expect(await page.locator("#jackfield a.socket").count()).toBeGreaterThan(10);
   });
 
   test("the configurator writes a working snippet", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("murmur-site-lang", "stay"));
     await page.goto(`${SITE}#wire`);
     await page.getByRole("radio", { name: /In the browser/ }).check({ force: true });
     await expect(page.locator("#wire-snippet")).toContainText(

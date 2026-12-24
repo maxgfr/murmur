@@ -36,14 +36,3 @@ export function wireCopyButtons(): void {
     });
   }
 }
-
-/** Remembers the language a visitor picked, so the redirect in <head> respects it. */
-export function rememberLanguageChoice(): void {
-  for (const a of document.querySelectorAll<HTMLAnchorElement>("a[hreflang].lang")) {
-    a.addEventListener("click", () => {
-      try {
-        localStorage.setItem("murmur-site-lang", a.hreflang);
-      } catch {}
-    });
-  }
-}

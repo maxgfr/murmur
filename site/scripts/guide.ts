@@ -1,7 +1,5 @@
 import { mountMurmur } from "../../src/widget/index";
-import { lang, rememberLanguageChoice, root, t } from "./common";
-
-rememberLanguageChoice();
+import { lang, root, t } from "./common";
 
 const toc = document.getElementById("toc");
 for (const h of document.querySelectorAll<HTMLHeadingElement>(".prose h2[id]")) {

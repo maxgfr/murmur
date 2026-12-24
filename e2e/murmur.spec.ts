@@ -115,7 +115,6 @@ test("configurator writes the snippet", async ({ page }) => {
 });
 
 test("French pages are French, with their own index", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("murmur-site-lang", "fr"));
   await page.goto("/fr/");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -125,13 +124,16 @@ test("French pages are French, with their own index", async ({ page }) => {
   expect(index.docs[0].url).toBe("/fr/");
 });
 
-test("a French browser is sent to the French page of the same site", async ({
+test("a French browser reads the English page until French is picked", async ({
   browser,
   baseURL,
 }) => {
   const context = await browser.newContext({ locale: "fr-FR" });
   const page = await context.newPage();
   await page.goto(new URL("/guide.html", baseURL).href);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveURL(new URL("/guide.html", baseURL).href);
+  await page.locator("header a.lang").click();
   await expect(page).toHaveURL(new URL("/fr/guide.html", baseURL).href);
   await context.close();
 });

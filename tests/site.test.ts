@@ -36,6 +36,8 @@ describe("what search engines read of a page", () => {
         expect(links.map((a) => a.getAttribute("href"))).toEqual([
           `https://murmur.maxgfr.fr/${file}`,
           `https://murmur.maxgfr.fr/fr/${file}`,
+          `https://murmur.maxgfr.fr/${file}`,
         ]);
+        expect(links.map((a) => a.getAttribute("hreflang"))).toEqual(["en", "fr", "x-default"]);
       });
 });

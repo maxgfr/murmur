@@ -1,8 +1,6 @@
 import { indexPages, type PageInput } from "../../src/indexer/index";
 import { type MurmurChat, type MurmurStateDetail, mountMurmur } from "../../src/widget/index";
-import { lang, rememberLanguageChoice, root, t } from "./common";
-
-rememberLanguageChoice();
+import { lang, root, t } from "./common";
 
 const form = document.getElementById("bench") as HTMLFormElement;
 const paste = document.getElementById("paste") as HTMLTextAreaElement;

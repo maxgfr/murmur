@@ -6,13 +6,12 @@ import {
   type WidgetOptions,
 } from "../../src/widget/index";
 import { switchboard } from "./board";
-import { lang, rememberLanguageChoice, root, t, wireCopyButtons } from "./common";
+import { lang, root, t, wireCopyButtons } from "./common";
 
 const CDN = "https://murmur.maxgfr.fr/cdn/murmur.js";
 const RECOMMENDED = ["openai", "anthropic", "google", "mistral", "openrouter", "groq"];
 
 wireCopyButtons();
-rememberLanguageChoice();
 
 // Line 1: the live widget, inline in the console, answering from this site's index.
 const handset = document.getElementById("handset") as HTMLElement;

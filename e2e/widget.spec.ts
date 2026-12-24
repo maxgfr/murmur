@@ -221,8 +221,6 @@ test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
   test("the wide tables of the guide scroll with the keyboard", async ({ page }) => {
-    // Both languages, without the redirect to the browser's.
-    await page.addInitScript(() => localStorage.setItem("murmur-site-lang", "stay"));
     for (const path of ["/guide.html", "/fr/guide.html"]) {
       await page.goto(path);
       const { violations } = await new AxeBuilder({ page })
