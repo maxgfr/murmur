@@ -19,7 +19,8 @@ export function answerText(
   base: string,
 ): string {
   const body = outsideCode(content, (prose) =>
-    prose.replace(/\[(\d{1,2})\]/g, (cite, n: string) => {
+    // Not the text of a link, "[2](/page)": the screen shows it as it is.
+    prose.replace(/\[(\d{1,2})\](?!\([^)\s]+\))/g, (cite, n: string) => {
       const label = labelOf(Number(n));
       return label ? `[${label}]` : cite;
     }),

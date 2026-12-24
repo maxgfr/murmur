@@ -27,6 +27,21 @@ test("a copied answer carries the numbers on screen and the full address of its 
   );
 });
 
+test("a link whose text is a number keeps it", () => {
+  const labels = new Map([
+    [2, 1],
+    [4, 2],
+  ]);
+  const text = answerText(
+    "Page [2](/p/2) says so [2][4] (more).",
+    (n) => labels.get(n),
+    [],
+    "",
+    base,
+  );
+  expect(text).toBe("Page [2](/p/2) says so [1][2] (more).");
+});
+
 test("an answer without a source is copied alone", () => {
   expect(answerText("Hello.", () => undefined, [], "Sources", base)).toBe("Hello.");
 });
