@@ -108,6 +108,18 @@ describe("createMurmur", () => {
     expect(JSON.stringify(prompt)).not.toContain("says who?");
   });
 
+  test("`historyTurns: 0` sends the question alone", async () => {
+    const model = mockModel(["12 € [1]."]);
+    const answer = await createMurmur({ index, model, historyTurns: 0 }).ask("pro plan price?", {
+      history: [
+        { role: "user", content: "free plan?" },
+        { role: "assistant", content: "There is none." },
+      ],
+    });
+    for await (const _ of answer.textStream);
+    expect(model.doStreamCalls[0]?.prompt.map((m) => m.role)).toEqual(["system", "user"]);
+  });
+
   test("says that an answer the model could not end is not whole", async () => {
     for (const reason of ["length", "content-filter"] as const) {
       const model = mockModel(["It costs"], reason);

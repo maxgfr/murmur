@@ -125,7 +125,8 @@ export function createMurmur(options: MurmurOptions): Murmur {
       ]
         .filter(Boolean)
         .join("\n\n");
-      const turns = history.slice(-(options.historyTurns ?? 6) * 2);
+      // Counted from the start: `slice(-0)` would be the whole of it.
+      const turns = history.slice(Math.max(0, history.length - (options.historyTurns ?? 6) * 2));
       const messages: ModelMessage[] = [
         ...turns.map(({ role, content }) => ({ role, content }) as ModelMessage),
         { role: "user", content: question },
