@@ -73,11 +73,15 @@ function page(name: string, body: string): PageInput {
   return { url, markdown: body, ...(name.includes(".") ? { title: name } : {}) };
 }
 
+let latest = 0;
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
+  const turn = ++latest;
   const pages: PageInput[] = [];
   if (paste.value.trim()) pages.push(page(t("play.paste"), paste.value));
   for (const file of files.files ?? []) pages.push(page(file.name, await file.text()));
+  // Other files were chosen while these were read.
+  if (turn !== latest) return;
   if (!pages.length) {
     stats.textContent = t("play.nothing");
     return;

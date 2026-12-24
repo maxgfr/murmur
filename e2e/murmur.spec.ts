@@ -146,3 +146,26 @@ test("playground indexes pasted text", async ({ page }) => {
   await expect(page.locator("#stats")).toContainText("passages indexed");
   await expect(page.locator("#bench-handset murmur-chat")).toBeAttached();
 });
+
+test("the playground keeps the files chosen last, whichever is read first", async ({ page }) => {
+  await page.addInitScript(() => {
+    const read = File.prototype.text;
+    File.prototype.text = async function () {
+      if (this.name === "big.md") await new Promise((done) => setTimeout(done, 800));
+      return read.call(this);
+    };
+  });
+  await page.goto("/playground.html");
+  const file = (name: string, text: string) => ({
+    name,
+    mimeType: "text/markdown",
+    buffer: Buffer.from(text),
+  });
+  const files = page.locator("#files");
+  await files.setInputFiles(file("big.md", "## One\n1\n## Two\n2\n## Three\n3"));
+  await files.setInputFiles(file("small.md", "## Price\n12 euros"));
+  await expect(page.locator("#stats")).toContainText("1 passage");
+  await page.waitForTimeout(1200);
+  await expect(page.locator("#stats")).toContainText("1 passage");
+  await expect(page.locator("#bench-handset murmur-chat")).toHaveCount(1);
+});
