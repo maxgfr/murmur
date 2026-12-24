@@ -330,11 +330,17 @@ export class ChatSession {
       );
   }
 
-  /** Who a question goes to now: the owner's model, the device, a server or a provider. */
+  /**
+   * Who a question goes to now: the owner's model, the device, the owner's proxy, or the model the
+   * visitor chose. A provider such as OpenRouter passes each model's questions to another company.
+   */
   private recipient(mode: Mode, settings: LlmSettings | null): string {
     if (mode === "custom") return "custom";
     if (mode === "local") return DEVICE;
-    return settings?.customEndpoint || settings?.providerId || settings?.providerApi || "provider";
+    const server =
+      settings?.customEndpoint || settings?.providerId || settings?.providerApi || "provider";
+    if (mode === "proxy") return server;
+    return `${server} ${settings?.customEndpoint ? settings.customModel : settings?.model}`;
   }
 
   /** Earlier exchanges kept from the current model, or null when it has them all. */

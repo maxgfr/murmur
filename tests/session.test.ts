@@ -252,6 +252,27 @@ describe("ChatSession", () => {
     expect(sent(mock)[0]).toBe("user: am I ill?");
   });
 
+  test("another model of the same provider is another one to agree to", async () => {
+    const { historyKey } = new ChatSession({ index }) as unknown as { historyKey: string };
+    const saved = [
+      { id: "q", role: "user", content: "am I ill?" },
+      { id: "a", role: "assistant", content: "Perhaps.", cited: [], sentTo: ["local"] },
+    ];
+    sessionStorage.setItem(historyKey, JSON.stringify(saved));
+    const session = new ChatSession({ index, local: false });
+    const choose = (model: string) =>
+      session.keepForPage({ apiKey: "k", providerId: "openrouter", model });
+    choose("one/a");
+    const withheld = await session.withheld();
+    if (withheld) session.share(withheld);
+    expect(await session.withheld()).toBeNull();
+    // OpenRouter would hand the same exchange to another company.
+    choose("two/b");
+    expect((await session.withheld())?.answers.map((t) => t.content)).toEqual(["Perhaps."]);
+    choose("one/a");
+    expect(await session.withheld()).toBeNull();
+  });
+
   test("another set of documents is another conversation", async () => {
     const notes = (text: string) =>
       buildIndex([{ url: "#a", title: "Notes", sections: [{ heading: "", anchor: "", text }] }]);
