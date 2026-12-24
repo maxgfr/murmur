@@ -158,6 +158,16 @@ test.describe("on a host page, without an index", () => {
     await expect(widget.locator(".msg.user")).toHaveText("Horaires ?");
   });
 
+  test("a second press on New conversation leaves the way back", async ({ page }) => {
+    await page.goto("/page.html");
+    const widget = await ask(page, "Horaires ?");
+    await expect(widget.getByRole("log")).toContainText("one script tag");
+    await widget.getByRole("button", { name: "Nouvelle conversation" }).dblclick();
+    await expect(widget.locator(".msg.user")).toHaveCount(0);
+    await widget.getByRole("button", { name: "Annuler" }).click();
+    await expect(widget.locator(".msg.user")).toHaveText("Horaires ?");
+  });
+
   test("sources are numbered in the order the answer cites them", async ({ page }) => {
     await page.goto("/page.html?model=late");
     const widget = await ask(page, "Horaires et commandes ?");

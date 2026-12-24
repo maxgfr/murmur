@@ -192,7 +192,8 @@ export class MurmurChat extends Base {
     newBtn.addEventListener("click", () => {
       this.controller?.abort();
       const before = this.session?.clear() ?? [];
-      this.renderChat();
+      // Pressed twice: nothing more to clear, and the way back stays.
+      if (before.length || !this.log.querySelector(".cleared")) this.renderChat();
       this.withheldNote.hidden = true;
       if (before.length) this.offerUndo(before);
       this.input.focus();
