@@ -8,8 +8,9 @@ export type CitationRenderer = (n: number) => Node | null;
 const SAFE_URL = /^(https?:\/\/|\/|#|\.\/|mailto:)/i;
 
 function inline(doc: Document, text: string, cite: CitationRenderer, out: Node): void {
+  // An underscore inside a word is part of it: `max_new_tokens`, `/a_b_c`.
   const re =
-    /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(\[[^\]]+\]\([^)\s]+\))|(\[\d{1,2}\])/g;
+    /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|(?<![\p{L}\p{N}])_[^_\s][^_]*_(?![\p{L}\p{N}]))|(\[[^\]]+\]\([^)\s]+\))|(\[\d{1,2}\])/gu;
   let last = 0;
   for (const m of text.matchAll(re)) {
     const at = m.index ?? 0;

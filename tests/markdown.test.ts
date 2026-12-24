@@ -24,6 +24,13 @@ describe("renderMarkdown", () => {
       '<p>Hello <strong>bold</strong> and <em>it</em> <code>x</code> <span class="nowrap"><a class="cite">1</a>.</span></p><ul><li>one <a class="cite">2</a></li><li>two</li></ul><ol><li>a</li><li>b</li></ol>',
     );
   });
+  test("leaves the underscores of a name or an address", () => {
+    const text = "Set max_new_tokens, see https://x.dev/a_b_c or _this_.";
+    renderMarkdown(target, text, cite);
+    expect((target as unknown as { innerHTML: string }).innerHTML).toBe(
+      "<p>Set max_new_tokens, see https://x.dev/a_b_c or <em>this</em>.</p>",
+    );
+  });
   test("never turns model text into markup", () => {
     renderMarkdown(target, "<img src=x onerror=alert(1)> [x](javascript:alert(1)) [9]", cite);
     const html = (target as unknown as { innerHTML: string }).innerHTML;
