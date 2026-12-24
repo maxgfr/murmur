@@ -678,6 +678,8 @@ export class MurmurChat extends Base {
       const go = el(doc, "button", { class: "primary", type: "button" }) as HTMLButtonElement;
       go.textContent = t.localDownload;
       go.addEventListener("click", () => {
+        // A hosted model may have been set up since this was asked: the button says who answers.
+        if (session.mode !== "local") session.useLocal(true);
         session.agreeToDownload();
         card.remove();
         resume();

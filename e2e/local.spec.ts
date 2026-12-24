@@ -52,6 +52,36 @@ test.describe("model in the browser", () => {
     await expect.poll(() => hub.length, { timeout: 15000 }).toBeGreaterThan(0);
   });
 
+  test('"Download and answer" answers on the device, even once a hosted model is set up', async ({
+    page,
+  }) => {
+    await webgpu(page, true);
+    await page.route(/models\.dev|openrouter\.ai/, (r) => r.abort());
+    const hub: string[] = [];
+    await page.route(/huggingface\.co|hf\.co|cdn\.jsdelivr\.net/, (r) => {
+      hub.push(r.request().url());
+      return r.abort();
+    });
+    const hosted: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/chat/completions")) hosted.push(r.url());
+    });
+    await page.goto("/");
+    const widget = page.locator("#handset murmur-chat");
+    await page.getByRole("button", { name: "How do I add it to my site?" }).click();
+    const download = widget.getByRole("button", { name: "Download and answer" });
+    await expect(download).toBeVisible();
+    await widget.getByRole("button", { name: "AI settings" }).click();
+    await widget.getByLabel("Local server (Ollama, LM Studio)").check();
+    await widget.getByLabel("Server URL").fill("http://localhost:4317/mock/v1");
+    await widget.getByLabel("Model", { exact: true }).last().fill("mock");
+    await widget.getByRole("button", { name: "Save and chat" }).click();
+    await download.click();
+    await expect(widget.getByRole("alert")).toBeVisible({ timeout: 20000 });
+    expect(hub.length).toBeGreaterThan(0);
+    expect(hosted).toEqual([]);
+  });
+
   test("preload=question starts the download with the first question, with no prompt", async ({
     page,
   }) => {
