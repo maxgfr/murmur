@@ -18,8 +18,8 @@
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"murmur","url":"{{site}}","description":"{{meta.description}}","image":"{{site}}og.png","applicationCategory":"DeveloperApplication","operatingSystem":"Any","inLanguage":["en","fr"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":"https://github.com/maxgfr/murmur","author":{"@type":"Person","name":"Maxime Golfier","url":"https://maxgfr.fr/"}}</script>
     <meta name="theme-color" content="#1c1814" />
-    <link rel="alternate" hreflang="en" href="{{lang-url:en}}" />
-    <link rel="alternate" hreflang="fr" href="{{lang-url:fr}}" />
+    <link rel="alternate" hreflang="en" href="{{url:en}}" />
+    <link rel="alternate" hreflang="fr" href="{{url:fr}}" />
     <link rel="icon" href="{{src}}static/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="{{src}}fonts/sofia-sans-condensed-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="{{src}}styles/site.css" />
@@ -30,7 +30,7 @@
         var french = (navigator.language || "").toLowerCase().startsWith("fr");
         if (french && "{{lang}}" === "en" && !pick && !sessionStorage.getItem("murmur-site-redirected")) {
           sessionStorage.setItem("murmur-site-redirected", "1");
-          location.replace(document.querySelector('link[hreflang="fr"]').href);
+          location.replace("{{lang-url:fr}}");
         }
       } catch (e) {}
     </script>

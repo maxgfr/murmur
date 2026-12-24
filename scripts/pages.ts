@@ -56,6 +56,7 @@ export async function render(
     root: toRoot || "./",
     site: SITE,
     url: pageUrl(page, lang),
+    ...Object.fromEntries(LANGS.map((l) => [`url:${l}`, pageUrl(page, l)])),
     "og-locale": OG_LOCALES[lang],
     other: LANGS.filter((l) => l !== lang).join(","),
     "i18n-json": JSON.stringify(dict).replaceAll("<", "\\u003c"),
@@ -67,7 +68,7 @@ export async function render(
   out = out.replace(/\{\{\s*lang-url:(\w+)\s*\}\}/g, (_, l: string) =>
     l === DEFAULT_LANG ? toRoot || "./" : `${toRoot}${l}/`,
   );
-  return out.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (all, key: string) => {
+  return out.replace(/\{\{\s*([\w.:-]+)\s*\}\}/g, (all, key: string) => {
     if (!(key in vars)) throw new Error(`missing i18n key "${key}" for ${lang}`);
     return vars[key] ?? all;
   });

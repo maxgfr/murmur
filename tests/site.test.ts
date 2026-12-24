@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { parseHTML } from "linkedom";
+import { LANGS, render } from "../scripts/pages";
 import { indexPages } from "../src/indexer/index";
 import { bm25Retriever } from "../src/rag/retriever";
 
@@ -20,4 +21,21 @@ describe("the demo's own questions", () => {
       expect(first?.anchor).toBe(quickStart);
     });
   }
+});
+
+describe("what search engines read of a page", () => {
+  for (const page of ["index", "guide", "playground"])
+    for (const lang of LANGS)
+      test(`${lang}/${page}: a title that is not cut, and the whole address of each language`, async () => {
+        const dict = JSON.parse(read(`i18n/${lang}.json`));
+        const html = await render(read(`${page}.html`), page, lang, dict, lang === "en" ? 0 : 1);
+        const document = parseHtml(html);
+        expect(document.querySelector("title")?.textContent?.length).toBeLessThanOrEqual(60);
+        const file = page === "index" ? "" : `${page}.html`;
+        const links = [...document.querySelectorAll('link[rel="alternate"][hreflang]')];
+        expect(links.map((a) => a.getAttribute("href"))).toEqual([
+          `https://murmur.maxgfr.fr/${file}`,
+          `https://murmur.maxgfr.fr/fr/${file}`,
+        ]);
+      });
 });

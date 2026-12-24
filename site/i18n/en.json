@@ -1,5 +1,5 @@
 {
-  "meta.title": "murmur: add an AI chatbot to your website with one script tag",
+  "meta.title": "murmur: add an AI chatbot to your site with one script tag",
   "meta.description": "A chat bubble for any website that answers from its own pages, cites them and links to the right heading. No backend, and the AI model you choose. Open source.",
   "meta.guideTitle": "murmur guide: set up an AI chat on a static site",
   "meta.guideDescription": "How to add the murmur chat to a site: the script tag and its options, indexing your pages, who holds the AI key, the npm package, styling, events and privacy.",

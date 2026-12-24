@@ -125,6 +125,17 @@ test("French pages are French, with their own index", async ({ page }) => {
   expect(index.docs[0].url).toBe("/fr/");
 });
 
+test("a French browser is sent to the French page of the same site", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ locale: "fr-FR" });
+  const page = await context.newPage();
+  await page.goto(new URL("/guide.html", baseURL).href);
+  await expect(page).toHaveURL(new URL("/fr/guide.html", baseURL).href);
+  await context.close();
+});
+
 test("the sitemap lists every page, and each names its own address and a title of its own", async ({
   request,
 }) => {
