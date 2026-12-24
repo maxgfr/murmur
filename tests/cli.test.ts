@@ -32,3 +32,28 @@ test("without a file, a folder or a URL it fails, so that a build notices", () =
   expect(existsSync(join(dir, "missing.json"))).toBe(false);
   expect(run("index", "--help").exitCode).toBe(0);
 }, 45_000);
+
+test("reads the addresses of a sitemap as XML writes them", async () => {
+  const asked: string[] = [];
+  const site = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { origin, pathname, search } = new URL(request.url);
+      if (pathname === "/sitemap.xml")
+        return new Response(`<urlset><url><loc>${origin}/?id=7&amp;lang=fr</loc></url></urlset>`);
+      asked.push(search);
+      return new Response("<title>Hours</title><main><p>From Tuesday.</p></main>");
+    },
+  });
+  try {
+    // Not `run`: its wait would keep this server from answering.
+    const cli = Bun.spawn(
+      ["bun", join(import.meta.dir, "../src/cli.ts"), "index", `${site.url}sitemap.xml`],
+      { cwd: dir, timeout: 10_000, stdout: "ignore" },
+    );
+    expect(await cli.exited).toBe(0);
+  } finally {
+    site.stop(true);
+  }
+  expect(asked).toEqual(["?id=7&lang=fr"]);
+}, 45_000);

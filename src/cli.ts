@@ -38,7 +38,10 @@ async function fromUrl(url: string): Promise<PageInput[]> {
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   const body = await res.text();
   if (!/<urlset|<sitemapindex/.test(body)) return [pageOf(url, body, "html")];
-  const locs = [...body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1] ?? "");
+  const locs = [...body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) =>
+    // An address with two parameters is written with `&amp;` there.
+    (m[1] ?? "").replace(/&(?:amp|#38|#x26);/gi, "&"),
+  );
   const pages: PageInput[] = [];
   for (const loc of locs) pages.push(...(await fromUrl(loc)));
   return pages;
