@@ -60,7 +60,7 @@ async function main(argv: string[]): Promise<number> {
   });
   if (command !== "index" || values.help || positionals.length === 0) {
     console.log(HELP);
-    return command === "index" || values.help ? 0 : 1;
+    return values.help ? 0 : 1;
   }
 
   const maxChunk = values["max-chunk"] === undefined ? undefined : Number(values["max-chunk"]);

@@ -24,3 +24,11 @@ test("--max-chunk refuses what it cannot cut by, instead of never ending", () =>
   expect(existsSync(join(dir, "murmur-index.json"))).toBe(false);
   expect(run("index", "page.txt", "--max-chunk=12").exitCode).toBe(0);
 }, 45_000);
+
+test("without a file, a folder or a URL it fails, so that a build notices", () => {
+  const { exitCode, stdout } = run("index", "--out=missing.json");
+  expect(exitCode).toBe(1);
+  expect(stdout.toString()).toContain("murmur index <dir|file|url>");
+  expect(existsSync(join(dir, "missing.json"))).toBe(false);
+  expect(run("index", "--help").exitCode).toBe(0);
+}, 45_000);
