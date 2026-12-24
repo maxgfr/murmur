@@ -486,8 +486,12 @@ export class ChatSession {
       const to = this.recipient(mode, settings);
       const history = this.history(before, to);
       turn.sentTo = [to];
-      // Shows the load bar from the start, and shares the load with any preload under way.
-      if (mode === "local") void this.warmUp();
+      // Shows the load bar from the start, and shares the load with any preload under way. One
+      // that failed starts over, and is followed to its end again.
+      if (mode === "local") {
+        if (this.local.status === "error") this.local = { status: "idle" };
+        void this.warmUp();
+      }
       if (this.engine?.mode !== mode) this.engine = { mode, murmur: this.createEngine(mode) };
       const engine = await this.engine.murmur.catch((error: unknown) => {
         this.engine = null;
@@ -518,6 +522,9 @@ export class ChatSession {
         if (!again) this.turns = this.turns.slice(0, -2);
         throw error;
       } else {
+        // Whoever started the load: the bar does not stay on what is over.
+        if (error instanceof Error && error.name === "LocalModelError")
+          this.setLocal({ status: "error" });
         turn.error = await this.describe(error);
         delete turn.interrupted;
       }
