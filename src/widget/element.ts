@@ -435,11 +435,12 @@ export class MurmurChat extends Base {
       return;
     }
     const passages = turn.passages ?? [];
+    // Two passages of one section are one source: "[2][3]" from the same heading cites it once.
+    // Its address alone does not tell a section: headings without an id share the one around them.
     const key = (n: number) => {
       const p = passages[n - 1];
-      return p ? passageHref(p) : "";
+      return p ? JSON.stringify([passageHref(p), p.title, p.heading]) : "";
     };
-    // Two passages of one section are one source: "[2][3]" from the same heading cites it once.
     const once = (run: string) => {
       const seen = new Set<string>();
       return run.replace(/\[(\d{1,2})\]/g, (cite, n: string) => {
@@ -456,18 +457,20 @@ export class MurmurChat extends Base {
     // Sources are numbered 1, 2, 3 in the order the answer first cites them as it is drawn,
     // whatever their place among the passages the model was given; passages of the same
     // section share a number, and a [1] in code or a link label is no citation.
-    const sources = new Map<string, { label: number; passage: (typeof passages)[number] }>();
+    const sources = new Map<
+      string,
+      { label: number; href: string; passage: (typeof passages)[number] }
+    >();
     const body = el(doc, "div");
     renderMarkdown(body, content, (n) => {
       const p = passages[n - 1];
       if (!p) return null;
-      const href = passageHref(p);
-      let source = sources.get(href);
+      let source = sources.get(key(n));
       if (!source) {
-        source = { label: sources.size + 1, passage: p };
-        sources.set(href, source);
+        source = { label: sources.size + 1, href: passageHref(p), passage: p };
+        sources.set(key(n), source);
       }
-      const a = el(doc, "a", { class: "cite", href });
+      const a = el(doc, "a", { class: "cite", href: source.href });
       a.textContent = String(source.label);
       a.setAttribute("aria-label", `${this.t.sources} ${source.label}: ${p.title}`);
       return a;
@@ -491,7 +494,7 @@ export class MurmurChat extends Base {
     if (finished && sources.size) {
       parts.push(text(doc, "p", this.t.sources, "sources-label"));
       const list = el(doc, "ol", { class: "sources" });
-      for (const [href, { label, passage: p }] of sources) {
+      for (const { label, href, passage: p } of sources.values()) {
         const li = el(doc, "li");
         const a = el(doc, "a", { href });
         const ring = text(doc, "span", String(label), "cite");
@@ -507,7 +510,7 @@ export class MurmurChat extends Base {
     }
     // Pages served over plain http have no clipboard.
     if (finished && !turn.error && turn.content.trim() && navigator.clipboard) {
-      const shown = [...sources].map(([href, { label, passage: p }]) => ({
+      const shown = [...sources.values()].map(({ label, href, passage: p }) => ({
         label,
         href,
         title: [p.title || p.url, p.heading !== p.title && p.heading].filter(Boolean).join(" › "),

@@ -168,6 +168,25 @@ test.describe("on a host page, without an index", () => {
     await expect(widget.locator(".msg.user")).toHaveText("Horaires ?");
   });
 
+  test("two sections that share an address are two sources", async ({ page }) => {
+    // The headings of many sites have no id: their sections share the one of the content.
+    await page.route("**/page.html", async (route) => {
+      const response = await route.fetch();
+      const html = (await response.text())
+        .replace(/<h2 id="\w+">/g, "<h2>")
+        .replace("<main>", '<main id="content">');
+      await route.fulfill({ response, body: html });
+    });
+    await page.goto("/page.html");
+    const widget = await ask(page, "Horaires et commandes ?");
+    const sources = widget.locator("ol.sources li");
+    await expect(sources).toHaveCount(2);
+    const names = (await sources.allTextContents()).join(" ");
+    expect(names).toContain("Horaires");
+    expect(names).toContain("Commandes");
+    await expect(widget.locator("ol.sources a").first()).toHaveAttribute("href", /#content$/);
+  });
+
   test("sources are numbered in the order the answer cites them", async ({ page }) => {
     await page.goto("/page.html?model=late");
     const widget = await ask(page, "Horaires et commandes ?");
