@@ -4,6 +4,8 @@
 
 An AI chat bubble for any website that answers from the site's own pages, cites them and links to the right heading. One script tag, no backend, the model you pick through [llm-connect](https://github.com/maxgfr/llm-models/tree/main/packages/llm-connect). Works on GitHub Pages.
 
+[![Demo: on a mountain hut's website, the chat bubble answers two visitors' questions from the site's pages, then a source opens the right paragraph](docs/demo.webp)](https://murmur.maxgfr.fr/)
+
 ```html
 <script type="module" src="https://murmur.maxgfr.fr/cdn/murmur.js"></script>
 ```
