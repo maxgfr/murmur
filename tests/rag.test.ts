@@ -32,6 +32,15 @@ describe("markdownSections", () => {
     expect(sections.map((s) => s.anchor)).toEqual(["title", "prix--tarifs", "prix--tarifs-1"]);
     expect(sections[1]?.text).toContain("# not a heading");
   });
+  test("a heading is what it reads, with the anchor GitHub gives it", () => {
+    const md =
+      "## `max_tokens`\na\n## [1.2.0](https://x.dev/v1...v2) (2026-01-01)\nb\n## _New_ **here**\nc";
+    expect(markdownSections(md).sections.map((s) => [s.heading, s.anchor])).toEqual([
+      ["max_tokens", "max_tokens"],
+      ["1.2.0 (2026-01-01)", "120-2026-01-01"],
+      ["New here", "new-here"],
+    ]);
+  });
   test("slugify keeps letters with accents", () => {
     expect(slugify("Été 2026 : l'offre")).toBe("été-2026--loffre");
   });

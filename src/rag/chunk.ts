@@ -68,7 +68,10 @@ export function markdownSections(markdown: string): { title: string; sections: S
       continue;
     }
     sections.push(cur);
-    const heading = m[2].replace(/[*_`]/g, "");
+    // As it reads, and as its anchor is made: a link is its text, `max_tokens` stays whole.
+    const heading = m[2]
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/[*`]|(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "");
     if (!title && m[1] === "#") title = heading;
     const base = slugify(heading);
     const n = seen.get(base) ?? 0;
