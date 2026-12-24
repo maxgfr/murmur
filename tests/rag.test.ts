@@ -71,6 +71,22 @@ describe("bm25Retriever", () => {
     const hits = await bm25Retriever(index).search("equipe");
     expect(hits[0]?.title).toBe("Contact");
   });
+  test("a short word finds its plural, and a plural its short word", async () => {
+    const stay = buildIndex([
+      {
+        url: "/stay/",
+        title: "Stay",
+        sections: [
+          { heading: "Dogs", anchor: "dogs", text: "Dogs are welcome in two rooms." },
+          { heading: "Spa", anchor: "spa", text: "The spa opens at nine." },
+        ],
+      },
+    ]);
+    const anchors = async (q: string) =>
+      (await bm25Retriever(stay).search(q)).map((hit) => hit.anchor);
+    expect(await anchors("Can I bring my dog?")).toEqual(["dogs"]);
+    expect(await anchors("Are there several spas?")).toEqual(["spa"]);
+  });
   test("respects the token budget", async () => {
     expect(await bm25Retriever(index).search("plan", { budgetTokens: 5 })).toEqual([]);
   });

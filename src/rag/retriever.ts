@@ -37,6 +37,9 @@ const MIN_RELATIVE_SCORE = 0.05;
 
 const fold = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** Without its plural s, for the languages that have one: "dog" must find the section on dogs. */
+const singular = (term: string): string => (/..[^isu]s$/.test(term) ? term.slice(0, -1) : term);
+
 /** Passages of an index, as retrieval returns them. */
 export function passagesOf(index: MurmurIndex): Passage[] {
   return index.chunks.map((c) => {
@@ -55,7 +58,7 @@ export function bm25Retriever(index: MurmurIndex): Retriever {
     fields: ["title", "heading", "text"],
     processTerm: (t) => {
       const term = fold(t);
-      return term.length < 2 || STOPWORDS.has(term) ? null : term;
+      return term.length < 2 || STOPWORDS.has(term) ? null : singular(term);
     },
     searchOptions: {
       prefix: (term) => term.length > 3,
