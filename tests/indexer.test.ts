@@ -81,6 +81,12 @@ describe("what the owner left out", () => {
     expect(read(draft, { exclude: `${DEFAULT_EXCLUDE},.draft` }).title).toBe("Site");
   });
 
+  test("is not the title when <title> itself is marked", () => {
+    const html = page("<main><p>Visible.</p></main>", "For staff only");
+    expect(read(html).title).toBe("For staff only");
+    expect(read(html.replace("<title", "<title data-murmur-ignore")).title).toBe("");
+  });
+
   test("is not in a heading or its anchor", () => {
     const html = `<main><h1>Plans <i data-murmur-ignore>internal</i></h1><p>a</p>
       <h2>Prices <i data-murmur-ignore>secret</i></h2><p>b</p></main>`;

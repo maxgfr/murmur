@@ -22,6 +22,12 @@ function ignoredBy(exclude: string): string {
 
 const oneLine = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
 
+/** What `<title>` says, unless the owner left it out. */
+function documentTitle(doc: Document, ignored: string): string {
+  const title = doc.querySelector("title");
+  return title?.matches(ignored) ? "" : oneLine(title?.textContent);
+}
+
 /** The text of an element without its hidden parts. */
 function visibleText(el: Element, hidden: string): string {
   const read = (node: Node): string => {
@@ -42,7 +48,7 @@ function pageTitle(doc: Document, base: Element, hidden: string, ignored: string
     const title = h1.closest(hidden) ? "" : visibleText(h1, hidden);
     if (title) return title;
   }
-  const title = oneLine(doc.querySelector("title")?.textContent);
+  const title = documentTitle(doc, ignored);
   const left = headings
     .flatMap((h1) => (h1.closest(ignored) ? [h1] : Array.from(h1.querySelectorAll(ignored))))
     .map((el) => oneLine(el.textContent));
@@ -77,7 +83,7 @@ export function extractSections(
   // Only what the owner left out rules a root out from above: some sites put everything in a form.
   const base = roots.find((el) => !el.matches(hidden) && !el.closest(ignored));
   if (!base) {
-    const title = roots.length ? "" : oneLine(doc.querySelector("title")?.textContent);
+    const title = roots.length ? "" : documentTitle(doc, ignored);
     return { title, sections: [] };
   }
   const title = pageTitle(doc, base, hidden, ignored);
